@@ -25,22 +25,22 @@ enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
 
 [input]
 
-camera_pan_left={
+camera_orbit_west={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":65)
 ]
 }
-camera_pan_right={
+camera_orbit_east={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":68)
 ]
 }
-camera_pan_forward={
+camera_orbit_north={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":87)
 ]
 }
-camera_pan_back={
+camera_orbit_south={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":83)
 ]
