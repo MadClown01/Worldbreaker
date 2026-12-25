@@ -14,7 +14,9 @@ public partial class BattleScene : Node3D
 	private const float PlanetRadius = 6f;
 	private static readonly float[] TileShades = [0.31f, 0.39f, 0.35f, 0.44f, 0.37f];
 	private readonly Dictionary<int, TileView> _tileViews = new();
+	private readonly Queue<PhysicsRayQueryParameters3D> _clickRays = new();
 
+	private BattleCamera _camera;
 	private Firefight _firefight;
 	private InfantryPresenter _friendly;
 	private InfantryPresenter _enemy;
@@ -30,7 +32,9 @@ public partial class BattleScene : Node3D
 		var enemyTile = tiles[pentagon.NeighborIds.First(id => friendlyTile.NeighborIds.Contains(id))];
 		_firefight = new Firefight(friendlyTile, enemyTile, tiles.ToDictionary(tile => tile.Id));
 		var startingView = (pentagon.SurfaceNormal + friendlyTile.SurfaceNormal + enemyTile.SurfaceNormal).Normalized();
-		GetNode<BattleCamera>("Camera3D").FocusOn(GlobalPosition, GlobalBasis * startingView);
+		_camera = GetNode<BattleCamera>("Camera3D");
+		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
+		_camera.SurfaceClicked += QueueTileClick;
 		AddPlanetCore();
 
 		foreach (var tile in tiles)
@@ -38,7 +42,6 @@ public partial class BattleScene : Node3D
 			var view = tile == friendlyTile ? GetNode<TileView>("Area3D")
 				: AddTileView(tile == enemyTile ? "EnemyTile" : $"Tile_{tile.Id}");
 			view.Setup(tile, GetTileColor(tile.Id));
-			view.Clicked += () => OnTileClicked(tile.Id);
 			_tileViews.Add(tile.Id, view);
 		}
 		_friendly = new InfantryPresenter(_tileViews[friendlyTile.Id], _firefight.Friendly.IsFriendly);
@@ -49,6 +52,28 @@ public partial class BattleScene : Node3D
 		_shotAudio = GetNode<AudioStreamPlayer>("ShotAudio");
 		_endTurnButton.Pressed += OnEndTurnPressed;
 		Refresh();
+	}
+
+	private void QueueTileClick(Vector2 position)
+	{
+		var origin = _camera.ProjectRayOrigin(position);
+		var direction = _camera.ProjectRayNormal(position);
+		var ray = PhysicsRayQueryParameters3D.Create(origin, origin + direction * _camera.Far);
+		ray.CollideWithAreas = true;
+		ray.CollideWithBodies = false;
+		_clickRays.Enqueue(ray);
+	}
+
+	public override void _PhysicsProcess(double delta)
+	{
+		while (_clickRays.TryDequeue(out var ray))
+		{
+			var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+			if (hit.TryGetValue("collider", out var collider)
+				&& collider.AsGodotObject() is TileView { InputRayPickable: true } tile
+				&& (tile.GlobalBasis * tile.Data.SurfaceNormal).Dot(ray.From - ray.To) > 0f)
+				OnTileClicked(tile.Data.Id);
+		}
 	}
 
 	private void AddPlanetCore()

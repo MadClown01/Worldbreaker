@@ -1,12 +1,10 @@
 using Godot;
-using System;
 using TileModel = Worldbreaker.Systems.Tile;
 
 namespace Worldbreaker.UI
 {
 	public partial class Tile : Area3D
 	{
-		public event Action Clicked;
 		public TileModel Data { get; private set; }
 
 		private StandardMaterial3D _material;
@@ -16,15 +14,6 @@ namespace Worldbreaker.UI
 			Data = data;
 			_material = new StandardMaterial3D { AlbedoColor = color };
 			BuildMesh();
-		}
-
-		public override void _InputEvent(Camera3D camera, InputEvent @event, Vector3 eventPosition,
-			Vector3 normal, int shapeIdx)
-		{
-			var outward = GlobalBasis * Data.SurfaceNormal;
-			if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click
-				&& outward.Dot(-camera.ProjectRayNormal(click.Position)) > 0f)
-				Clicked?.Invoke();
 		}
 
 		public void SetColor(Color color)
