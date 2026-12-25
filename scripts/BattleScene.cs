@@ -17,6 +17,8 @@ public partial class BattleScene : Node3D
 	private Firefight _firefight;
 	private TilePresenter _friendly;
 	private TilePresenter _enemy;
+	private Label _turnLabel;
+	private Button _endTurnButton;
 
 	public override void _Ready()
 	{
@@ -41,6 +43,10 @@ public partial class BattleScene : Node3D
 
 			AddTileView($"Tile_{tile.Id}").Setup(tile, GetTileColor(tile.Id), pickable: false);
 		}
+
+		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
+		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
+		_endTurnButton.Pressed += OnEndTurnPressed;
 		Refresh();
 	}
 
@@ -100,21 +106,84 @@ public partial class BattleScene : Node3D
 
 	private void OnTileClicked(int tileId)
 	{
-		if (_firefight.ClickTile(tileId))
-			Refresh();
+		if (!_firefight.ClickTile(tileId))
+			return;
+
+		if (tileId == _firefight.Enemy.Tile.Id)
+			ShowShot(_firefight.Friendly, _firefight.Enemy);
+		Refresh();
 	}
 
-	private void Refresh()
+	private void OnEndTurnPressed()
+	{
+		if (!_firefight.TryEndPlayerTurn())
+			return;
+
+		Refresh();
+		var turn = CreateTween();
+		turn.TweenInterval(0.65);
+		turn.TweenCallback(Callable.From(() =>
+		{
+			var hit = _firefight.ResolveEnemyAttack();
+			if (hit)
+				ShowShot(_firefight.Enemy, _firefight.Friendly);
+			Refresh(friendlyHit: hit);
+		}));
+		turn.TweenInterval(0.85);
+		turn.TweenCallback(Callable.From(() =>
+		{
+			_firefight.FinishEnemyTurn();
+			Refresh();
+		}));
+	}
+
+	private void ShowShot(Firefight.Infantry attacker, Firefight.Infantry defender)
+	{
+		var start = attacker.Tile.Center + Vector3.Up * 0.25f;
+		var end = defender.Tile.Center + Vector3.Up * 0.25f;
+		var tracer = new MeshInstance3D
+		{
+			Position = (start + end) / 2f,
+			Mesh = new BoxMesh { Size = new Vector3(0.045f, 0.045f, start.DistanceTo(end)) },
+			MaterialOverride = new StandardMaterial3D
+			{
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				AlbedoColor = new Color(1f, 0.75f, 0.34f)
+			},
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		};
+		AddChild(tracer);
+		tracer.LookAt(ToGlobal(end));
+
+		var flash = CreateTween();
+		flash.TweenInterval(0.18);
+		flash.TweenCallback(Callable.From(tracer.QueueFree));
+	}
+
+	private void Refresh(bool friendlyHit = false)
 	{
 		var selected = _firefight.FriendlySelected;
 		var target = _firefight.EnemyIsTargetable;
+		var friendlyStatus = $"Friendly infantry\n{_firefight.Friendly.Hp} HP";
+		if (friendlyHit)
+			friendlyStatus += " · Hit";
+		else if (selected)
+			friendlyStatus += " · Selected";
+		else if (_firefight.PlayerHasFired && _firefight.CanEndTurn)
+			friendlyStatus += " · Shot used";
+
 		var enemyStatus = $"Enemy infantry\n{_firefight.Enemy.Hp} HP";
 		if (target)
 			enemyStatus += " · Click to fire";
-		if (_firefight.Finished)
+		else if (_firefight.PlayerHasFired && !_firefight.IsEnemyTurn)
 			enemyStatus += " · Hit";
 
-		_friendly.Refresh(selected ? "Friendly infantry\nSelected" : "Friendly infantry", selected: selected);
+		_friendly.Refresh(friendlyStatus, selected: selected);
 		_enemy.Refresh(enemyStatus, target: target);
+		_endTurnButton.Disabled = !_firefight.CanEndTurn;
+		_turnLabel.Text = _firefight.IsEnemyTurn ? "Enemy Turn"
+			: _firefight.Friendly.Hp == 0 ? "Defeat"
+			: _firefight.Enemy.Hp == 0 ? "Victory"
+			: "Your Turn";
 	}
 }

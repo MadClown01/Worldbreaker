@@ -8,7 +8,8 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 
 - Two adjacent hexes hold one friendly infantry unit and one enemy infantry unit, one per hex.
 - The player selects the friendly unit, sees which enemy can be targeted and shoots it. The player can tell that the shot hit by seeing the enemy lose HP.
-- The proof of concept ends with that shot.
+- Players can see whose turn it is and whether their infantry has used its shot. Ending the player's turn lets the enemy shoot once before control returns.
+- Players can see their infantry's HP and the result when either unit reaches zero HP.
 
 ## Later gameplay
 

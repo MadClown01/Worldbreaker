@@ -9,6 +9,7 @@
 - [x] Place friendly infantry on one hex and enemy infantry on the other.
 - [x] Select the friendly unit and indicate the enemy as a valid target.
 - [ ] Playtest in the Godot editor and confirm that firing at the enemy visibly reduces its HP.
+- [ ] Playtest End Turn and confirm that the enemy's shot lowers friendly HP before control returns.
 
 ## Later work
 
