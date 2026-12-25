@@ -1,17 +1,17 @@
 using Godot;
-using System.Collections.Generic;
+using TileModel = Worldbreaker.Systems.Tile;
 
 namespace Worldbreaker.UI
 {
 	public partial class Tile : Area3D
 	{
-		public TileData Data { get; private set; }
+		public TileModel Data { get; private set; }
 
 		private MeshInstance3D _meshInstance;
 		private StandardMaterial3D _material;
 		private Color _baseColor = new Color(0.3f, 0.6f, 0.3f);
 
-		public void Setup(TileData data)
+		public void Setup(TileModel data)
 		{
 			Data = data;
 			Name = $"Tile_{data.Id}";
