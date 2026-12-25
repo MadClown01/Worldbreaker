@@ -1,4 +1,5 @@
 using Godot;
+using Worldbreaker.Systems;
 using TileModel = Worldbreaker.Systems.Tile;
 
 namespace Worldbreaker.UI
@@ -6,14 +7,62 @@ namespace Worldbreaker.UI
 	public partial class Tile : Area3D
 	{
 		public TileModel Data { get; private set; }
+		public Color BaseColor { get; private set; }
 
+		private const float FaceScale = 0.965f;
 		private StandardMaterial3D _material;
 
-		public void Setup(TileModel data, Color color)
+		public void Setup(TileModel data)
 		{
 			Data = data;
-			_material = new StandardMaterial3D { AlbedoColor = color };
+			float variation = (data.Id * 7 % 13) / 12f;
+			BaseColor = data.Terrain switch
+			{
+				TerrainType.Ice => new Color(0.62f, 0.79f, 0.89f).Lerp(new Color(0.83f, 0.92f, 0.97f), variation),
+				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
+				TerrainType.Mountain => new Color(0.31f, 0.31f, 0.28f).Lerp(new Color(0.48f, 0.46f, 0.41f), variation),
+				_ => new Color(0.22f, 0.36f, 0.12f).Lerp(new Color(0.31f, 0.46f, 0.18f), variation)
+			};
+			_material = new StandardMaterial3D
+			{
+				AlbedoColor = BaseColor,
+				Roughness = data.Terrain switch
+				{
+					TerrainType.Ice => 0.32f,
+					TerrainType.Ocean => 0.23f,
+					_ => 0.9f
+				}
+			};
 			BuildMesh();
+
+			if (data.Terrain == TerrainType.Grass)
+			{
+				AddChild(new MeshInstance3D
+				{
+					Name = "Grass",
+					Mesh = GrassMesh.Build(Data, FaceScale),
+					MaterialOverride = new StandardMaterial3D
+					{
+						VertexColorUseAsAlbedo = true,
+						CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+						Roughness = 0.92f
+					},
+					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+				});
+			}
+			else if (data.Terrain == TerrainType.Mountain)
+			{
+				AddChild(new MeshInstance3D
+				{
+					Name = "Mountain",
+					Mesh = MountainMesh.Build(Data, FaceScale),
+					MaterialOverride = new StandardMaterial3D
+					{
+						VertexColorUseAsAlbedo = true,
+						Roughness = 0.95f
+					}
+				});
+			}
 		}
 
 		public void SetColor(Color color)
@@ -30,13 +79,12 @@ namespace Worldbreaker.UI
 			var positions = new System.Collections.Generic.List<Vector3>();
 			var normals = new System.Collections.Generic.List<Vector3>();
 			var normalDir = Data.SurfaceNormal;
-			const float faceScale = 0.965f;
 
 			for (int i = 0; i < n; i++)
 			{
 				positions.Add(center);
-				positions.Add(center.Lerp(vertices[i], faceScale));
-				positions.Add(center.Lerp(vertices[(i + 1) % n], faceScale));
+				positions.Add(center.Lerp(vertices[i], FaceScale));
+				positions.Add(center.Lerp(vertices[(i + 1) % n], FaceScale));
 				normals.Add(normalDir);
 				normals.Add(normalDir);
 				normals.Add(normalDir);

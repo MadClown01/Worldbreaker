@@ -12,7 +12,6 @@ public partial class BattleScene : Node3D
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
-	private static readonly float[] TileShades = [0.31f, 0.39f, 0.35f, 0.44f, 0.37f];
 	private readonly Dictionary<int, TileView> _tileViews = new();
 	private readonly Queue<PhysicsRayQueryParameters3D> _clickRays = new();
 
@@ -30,8 +29,9 @@ public partial class BattleScene : Node3D
 		var pentagon = tiles.First(tile => tile.IsPentagon);
 		var friendlyTile = tiles[pentagon.NeighborIds[0]];
 		var enemyTile = tiles[pentagon.NeighborIds.First(id => friendlyTile.NeighborIds.Contains(id))];
-		_firefight = new Firefight(friendlyTile, enemyTile, tiles.ToDictionary(tile => tile.Id));
 		var startingView = (pentagon.SurfaceNormal + friendlyTile.SurfaceNormal + enemyTile.SurfaceNormal).Normalized();
+		PlanetTerrain.Assign(tiles, startingView, pentagon, friendlyTile, enemyTile);
+		_firefight = new Firefight(friendlyTile, enemyTile, tiles.ToDictionary(tile => tile.Id));
 		_camera = GetNode<BattleCamera>("Camera3D");
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
 		_camera.SurfaceClicked += QueueTileClick;
@@ -41,7 +41,7 @@ public partial class BattleScene : Node3D
 		{
 			var view = tile == friendlyTile ? GetNode<TileView>("Area3D")
 				: AddTileView(tile == enemyTile ? "EnemyTile" : $"Tile_{tile.Id}");
-			view.Setup(tile, GetTileColor(tile.Id));
+			view.Setup(tile);
 			_tileViews.Add(tile.Id, view);
 		}
 		_friendly = new InfantryPresenter(_tileViews[friendlyTile.Id], _firefight.Friendly.IsFriendly);
@@ -90,12 +90,6 @@ public partial class BattleScene : Node3D
 			},
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 		});
-	}
-
-	private static Color GetTileColor(int tileId)
-	{
-		var shade = TileShades[tileId % TileShades.Length];
-		return new Color(shade, shade, shade);
 	}
 
 	private TileView AddTileView(string name)
@@ -207,7 +201,7 @@ public partial class BattleScene : Node3D
 				(_, true, _) => new Color(0.85f, 0.45f, 0.18f),
 				(_, _, 1) => new Color(0.25f, 0.57f, 0.42f),
 				(_, _, 2) => new Color(0.22f, 0.43f, 0.34f),
-				_ => GetTileColor(id)
+				_ => view.BaseColor
 			});
 		}
 	}

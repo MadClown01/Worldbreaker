@@ -170,6 +170,28 @@ public class FirefightTest
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
 	}
 
+	[TestCase]
+	public void MountainsAndOceanBlockDestinationsAndRoutes()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 2, 3, 4 } };
+		var enemy = new Tile { Id = 1 };
+		var ocean = new Tile { Id = 2, Terrain = TerrainType.Ocean, NeighborIds = { 0, 5 } };
+		var mountain = new Tile { Id = 3, Terrain = TerrainType.Mountain, NeighborIds = { 0, 5 } };
+		var land = new Tile { Id = 4, NeighborIds = { 0, 6 } };
+		var blocked = new Tile { Id = 5, NeighborIds = { 2, 3 } };
+		var ice = new Tile { Id = 6, Terrain = TerrainType.Ice, NeighborIds = { 4 } };
+		var fight = CreateFight(friendly, enemy, ocean, mountain, land, blocked, ice);
+
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertBool(fight.ClickTile(ocean.Id)).IsFalse();
+		AssertBool(fight.ClickTile(mountain.Id)).IsFalse();
+		AssertBool(fight.ClickTile(blocked.Id)).IsFalse();
+		AssertInt(fight.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.GetReachableTiles()[ice.Id]).IsEqual(2);
+		AssertBool(fight.ClickTile(ice.Id)).IsTrue();
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(ice.Id);
+	}
+
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles) =>
 		new(friendly, enemy, otherTiles.Append(friendly).Append(enemy).ToDictionary(tile => tile.Id));
 }

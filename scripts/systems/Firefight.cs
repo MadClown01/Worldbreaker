@@ -65,7 +65,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 			foreach (int neighbor in board[current].NeighborIds)
 			{
-				if (neighbor != occupied && board.ContainsKey(neighbor) && costs.TryAdd(neighbor, nextCost))
+				if (neighbor != occupied && board.TryGetValue(neighbor, out var tile) && tile.IsPassable
+					&& costs.TryAdd(neighbor, nextCost))
 					frontier.Enqueue(neighbor);
 			}
 		}

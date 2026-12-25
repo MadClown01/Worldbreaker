@@ -1,0 +1,41 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Worldbreaker.Systems;
+
+internal static class PlanetTerrain
+{
+	private const int MountainCount = 8;
+	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
+
+	public static void Assign(IReadOnlyList<Tile> tiles, Vector3 startingDirection, params Tile[] openingTiles)
+	{
+		var opening = openingTiles.SelectMany(tile => tile.NeighborIds.Append(tile.Id)).ToHashSet();
+		var continentCenter = startingDirection.Rotated(Vector3.Up, 0.72f);
+		var ridgeNormal = startingDirection.Cross(Vector3.Up).Normalized();
+
+		foreach (var tile in tiles)
+			tile.Terrain = Mathf.Abs(tile.SurfaceNormal.Y) >= PolarIceCutoff ? TerrainType.Ice : TerrainType.Grass;
+
+		var terrainCandidates = tiles.Where(tile => tile.Terrain == TerrainType.Grass && !opening.Contains(tile.Id))
+			.Select(tile => (Tile: tile, Elevation: Elevation(tile.SurfaceNormal, continentCenter)))
+			.OrderBy(entry => entry.Elevation)
+			.ThenBy(entry => entry.Tile.Id)
+			.ToArray();
+
+		// Rank the continuous field rather than using a height cutoff, so the ocean covers half the board.
+		foreach (var entry in terrainCandidates.Take(tiles.Count / 2))
+			entry.Tile.Terrain = TerrainType.Ocean;
+
+		foreach (var entry in terrainCandidates.Skip(tiles.Count / 2)
+			.OrderBy(entry => Mathf.Abs(entry.Tile.SurfaceNormal.Dot(ridgeNormal)) - 0.25f * entry.Elevation)
+			.Take(MountainCount))
+			entry.Tile.Terrain = TerrainType.Mountain;
+	}
+
+	private static float Elevation(Vector3 normal, Vector3 continentCenter) =>
+		normal.Dot(continentCenter)
+		+ 0.28f * Mathf.Sin(3.2f * normal.X - 4.7f * normal.Z)
+		+ 0.22f * Mathf.Sin(4.4f * normal.Y + 2.9f * normal.Z);
+}

@@ -83,6 +83,27 @@ public class HexasphereTest
 	}
 
 	[TestCase]
+	public void TerrainCoversHalfThePlanetWithOceanAndKeepsTheOpeningOnLand()
+	{
+		var tiles = Hexasphere.Create(3, 6f);
+		var pentagon = tiles.First(tile => tile.IsPentagon);
+		var friendly = tiles[pentagon.NeighborIds[0]];
+		var enemy = tiles[pentagon.NeighborIds.First(id => friendly.NeighborIds.Contains(id))];
+		var startingView = (pentagon.SurfaceNormal + friendly.SurfaceNormal + enemy.SurfaceNormal).Normalized();
+		PlanetTerrain.Assign(tiles, startingView, pentagon, friendly, enemy);
+
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ocean)).IsEqual(46);
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Mountain)).IsEqual(8);
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ice && tile.SurfaceNormal.Y > 0)).IsEqual(4);
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ice && tile.SurfaceNormal.Y < 0)).IsEqual(4);
+		foreach (var tile in new[] { pentagon, friendly, enemy })
+		{
+			AssertBool(tile.IsPassable).IsTrue();
+			AssertBool(tile.NeighborIds.All(id => tiles[id].IsPassable)).IsTrue();
+		}
+	}
+
+	[TestCase]
 	public void InfantryCanMoveOntoAndFireFromAPentagon()
 	{
 		var tiles = Hexasphere.Create(3, 6f);

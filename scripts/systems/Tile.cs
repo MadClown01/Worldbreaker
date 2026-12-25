@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace Worldbreaker.Systems
 {
+	public enum TerrainType { Grass, Ice, Ocean, Mountain }
+
 	public class Tile
 	{
 		public int Id { get; set; }
@@ -11,5 +13,7 @@ namespace Worldbreaker.Systems
 		public List<Vector3> Vertices { get; set; } = new();
 		public List<int> NeighborIds { get; set; } = new();
 		public bool IsPentagon { get; set; }
+		public TerrainType Terrain { get; set; }
+		public bool IsPassable => Terrain is TerrainType.Grass or TerrainType.Ice;
 	}
 }
