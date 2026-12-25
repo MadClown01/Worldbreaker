@@ -14,6 +14,8 @@ Godot 4.8 project using C# and .NET 10. See [ARCHITECTURE.md](ARCHITECTURE.md) f
 
 - Prioritise Codex usage efficiency over execution speed.
 - Work autonomously until the requested task is complete.
+- Ask the user and wait for approval before adding functionality outside the agreed scope, including new gameplay rules or player-facing behaviour. For example, get approval before adding victory or defeat conditions to a turn-control change.
+- Generate game audio directly into `assets/` when the tool supports a local output path. Otherwise, save the finished file to `assets/` and verify it is present before reporting the audio as integrated.
 - Avoid subagents unless explicitly requested.
 - Read only relevant files and avoid redundant investigation.
 - Keep responses concise.

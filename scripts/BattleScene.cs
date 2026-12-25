@@ -19,6 +19,7 @@ public partial class BattleScene : Node3D
 	private TilePresenter _enemy;
 	private Label _turnLabel;
 	private Button _endTurnButton;
+	private AudioStreamPlayer _shotAudio;
 
 	public override void _Ready()
 	{
@@ -46,6 +47,7 @@ public partial class BattleScene : Node3D
 
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
+		_shotAudio = GetNode<AudioStreamPlayer>("ShotAudio");
 		_endTurnButton.Pressed += OnEndTurnPressed;
 		Refresh();
 	}
@@ -139,6 +141,8 @@ public partial class BattleScene : Node3D
 
 	private void ShowShot(Firefight.Infantry attacker, Firefight.Infantry defender)
 	{
+		_shotAudio.Play();
+
 		var start = attacker.Tile.Center + Vector3.Up * 0.25f;
 		var end = defender.Tile.Center + Vector3.Up * 0.25f;
 		var tracer = new MeshInstance3D
