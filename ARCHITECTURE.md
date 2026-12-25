@@ -2,16 +2,14 @@
 
 ## Scene composition
 
-- [BattleScene](scenes/BattleScene.tscn) is the main scene. It contains a camera, a directional light and one [tile instance](prefabs/tile.tscn).
-- The current prototype has separate tile data and rendering scripts. The presenter and scene bootstrapper are planned.
+- [BattleScene](scenes/BattleScene.tscn) is the main scene. It contains a camera, a directional light and the first [tile instance](prefabs/tile.tscn). The bootstrapper builds the hex grid from the same prefab.
 
 ## Model, view and presenter
 
-- **Models** own gameplay state and rules. [Worldbreaker.Systems.Tile](scripts/systems/Tile.cs) stores the centre, vertices, neighbour IDs and pentagon flag. Models refer to neighbouring tiles by ID and work independently of the scene tree.
-- **Views** are Godot nodes that render state and report input. The [tile view](Tile.cs) extends `Area3D` and builds an `ArrayMesh` from the tile centre and vertices.
-- **Presenters** connect models to views. A `TilePresenter` will bind a tile to its view, translate input into model operations and refresh the view when state changes.
+- **Models** own gameplay state and rules independently of the scene tree. [Tile](scripts/systems/Tile.cs) stores geometry and neighbour IDs. [Firefight](scripts/systems/Firefight.cs) owns the infantry, selection, target eligibility and shot resolution.
+- **Views** render state and report input. The [tile view](Tile.cs) builds a mesh from the tile geometry and adds a pickable collision shape on occupied hexes.
+- **Presenters** connect models to views. [TilePresenter](scripts/TilePresenter.cs) binds a tile model to its view, forwards clicks by tile ID and updates the infantry marker's label and tile highlight.
 
-## Planned scene wiring
+## Scene wiring
 
-- In `_Ready()`, a battle scene bootstrapper will create the models and presenters and pass each presenter its model and view.
-- For example, when a player clicks a tile, the view emits a signal. The presenter asks the model to apply the action, then updates the view with the result.
+- In `_Ready()`, the [battle scene bootstrapper](scripts/BattleScene.cs) creates the models and binds the tile views. On a click, it passes the tile ID to the firefight model and refreshes both presenters after an accepted action.

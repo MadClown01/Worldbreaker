@@ -4,11 +4,11 @@
 
 - [x] Add a tile scene to the battlefield.
 - [x] Implement mesh construction from a tile's centre and vertices.
-- [ ] Connect one tile model to its view using the [planned scene wiring](ARCHITECTURE.md#planned-scene-wiring).
-- [ ] Show exactly two adjacent hexes from the starting camera and remove the placeholder box.
-- [ ] Place friendly infantry on one hex and enemy infantry on the other.
-- [ ] Select the friendly unit and indicate the enemy as a valid target.
-- [ ] Verify in Godot that firing at the enemy visibly reduces its HP.
+- [x] Connect one tile model to its view using the [scene wiring](ARCHITECTURE.md#scene-wiring).
+- [x] Show a hex grid from the starting camera and remove the placeholder box.
+- [x] Place friendly infantry on one hex and enemy infantry on the other.
+- [x] Select the friendly unit and indicate the enemy as a valid target.
+- [ ] Playtest in the Godot editor and confirm that firing at the enemy visibly reduces its HP.
 
 ## Later work
 
