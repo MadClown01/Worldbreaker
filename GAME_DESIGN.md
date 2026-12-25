@@ -7,6 +7,7 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 ## Immediate proof of concept
 
 - The fight starts with friendly and enemy infantry on adjacent tiles, one unit per tile. Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
+- Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
 - The player selects the friendly unit, sees which enemy can be targeted and shoots it. The player can tell that the shot hit by seeing the enemy lose HP.
 - The player sees reachable empty tiles and remaining action points. A unit can move up to two tiles or fire after moving at most one tile. Firing ends the unit's turn.
 - Ocean and mountains block infantry movement. Reachable highlights show paths around them.

@@ -7,7 +7,7 @@ public partial class BattleCamera : Camera3D
 {
 	public event Action<Vector2> SurfaceClicked;
 
-	[Export] public float OrbitSpeed { get; set; } = 0.9f;
+	[Export] public float OrbitSpeed { get; set; } = 1.8f;
 	[Export] public float OrbitDistance { get; set; } = 16f;
 	[Export(PropertyHint.Range, "-89,0,1")] public float MinimumLatitude { get; set; } = -80f;
 	[Export(PropertyHint.Range, "0,89,1")] public float MaximumLatitude { get; set; } = 80f;
@@ -17,6 +17,10 @@ public partial class BattleCamera : Camera3D
 	private const float ZoomStep = 1.16f;
 	private const float DragThresholdPixels = 6f;
 	private const float DragRadiansPerPixel = 0.004f;
+	private const float InertiaDamping = 3.2f;
+	private const float MaxDragSpeed = 4f;
+	private const float MinCoastSpeed = 0.025f;
+	private const ulong ReleaseWindowMs = 110;
 
 	private Vector3 _planetCenter;
 	private float _latitude;
@@ -24,10 +28,13 @@ public partial class BattleCamera : Camera3D
 	private bool _pointerDown;
 	private bool _dragging;
 	private Vector2 _pendingDrag;
+	private Vector2 _dragVelocity;
+	private ulong _lastDragMotionMs;
 
 	public void FocusOn(Vector3 planetCenter, Vector3 surfaceDirection)
 	{
 		_planetCenter = planetCenter;
+		_dragVelocity = Vector2.Zero;
 		var direction = surfaceDirection.Normalized();
 		_latitude = ClampLatitude(Mathf.Asin(direction.Y));
 		_longitude = Mathf.Atan2(direction.X, direction.Z);
@@ -51,11 +58,17 @@ public partial class BattleCamera : Camera3D
 	{
 		var direction = Input.GetVector("camera_orbit_west", "camera_orbit_east",
 			"camera_orbit_north", "camera_orbit_south");
-		if (direction == Vector2.Zero)
-			return;
-
-		float step = OrbitSpeed * (float)delta;
-		RotateOrbit(direction.X * step, -direction.Y * step);
+		if (direction != Vector2.Zero)
+		{
+			if (!_pointerDown)
+				_dragVelocity = Vector2.Zero;
+			float step = OrbitSpeed * (float)delta;
+			RotateOrbit(direction.X * step, -direction.Y * step);
+		}
+		else if (!_pointerDown && _dragVelocity != Vector2.Zero)
+		{
+			Coast((float)delta);
+		}
 	}
 
 	public override void _Input(InputEvent @event)
@@ -66,6 +79,8 @@ public partial class BattleCamera : Camera3D
 		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } release)
 		{
 			_pointerDown = false;
+			if (!_dragging || Time.GetTicksMsec() - _lastDragMotionMs > ReleaseWindowMs)
+				_dragVelocity = Vector2.Zero;
 			GetViewport().SetInputAsHandled();
 			if (!_dragging)
 				SurfaceClicked?.Invoke(release.Position);
@@ -76,6 +91,12 @@ public partial class BattleCamera : Camera3D
 			return;
 
 		var offset = motion.ScreenRelative;
+		if (offset == Vector2.Zero)
+			return;
+
+		ulong now = Time.GetTicksMsec();
+		ulong sampleMs = now - _lastDragMotionMs;
+		_lastDragMotionMs = now;
 		if (!_dragging)
 		{
 			_pendingDrag += offset;
@@ -87,13 +108,21 @@ public partial class BattleCamera : Camera3D
 		}
 
 		RotateOrbit(-offset.X * DragRadiansPerPixel, offset.Y * DragRadiansPerPixel);
+		float sampleSeconds = Mathf.Clamp(sampleMs / 1000f, 1f / 120f, 0.06f);
+		var velocity = new Vector2(-motion.ScreenRelative.X, motion.ScreenRelative.Y)
+			* (DragRadiansPerPixel / sampleSeconds);
+		velocity = velocity.LimitLength(MaxDragSpeed);
+		_dragVelocity = sampleMs > ReleaseWindowMs ? velocity : _dragVelocity.Lerp(velocity, 0.65f);
 		GetViewport().SetInputAsHandled();
 	}
 
 	public override void _Notification(int what)
 	{
 		if (what == NotificationApplicationFocusOut)
+		{
 			_pointerDown = false;
+			_dragVelocity = Vector2.Zero;
+		}
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
@@ -103,6 +132,8 @@ public partial class BattleCamera : Camera3D
 			_pointerDown = true;
 			_dragging = false;
 			_pendingDrag = Vector2.Zero;
+			_dragVelocity = Vector2.Zero;
+			_lastDragMotionMs = Time.GetTicksMsec();
 			GetViewport().SetInputAsHandled();
 			return;
 		}
@@ -117,6 +148,20 @@ public partial class BattleCamera : Camera3D
 
 		Size = Mathf.Clamp(Size * Mathf.Pow(ZoomStep, steps), MinimumSize, MaximumSize);
 		GetViewport().SetInputAsHandled();
+	}
+
+	private void Coast(float delta)
+	{
+		float damping = Mathf.Exp(-InertiaDamping * delta);
+		var offset = _dragVelocity * ((1f - damping) / InertiaDamping);
+		float nextLatitude = _latitude + offset.Y;
+		RotateOrbit(offset.X, offset.Y);
+		_dragVelocity *= damping;
+
+		if (_latitude != nextLatitude)
+			_dragVelocity.Y = 0f;
+		if (_dragVelocity.LengthSquared() < MinCoastSpeed * MinCoastSpeed)
+			_dragVelocity = Vector2.Zero;
 	}
 
 	private void RotateOrbit(float longitudeDelta, float latitudeDelta)
