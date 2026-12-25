@@ -11,10 +11,9 @@ namespace Worldbreaker.UI
 
 		private StandardMaterial3D _material;
 
-		public void Setup(TileModel data, Color color, bool pickable)
+		public void Setup(TileModel data, Color color)
 		{
 			Data = data;
-			InputRayPickable = pickable;
 			_material = new StandardMaterial3D { AlbedoColor = color };
 			BuildMesh();
 		}
@@ -68,8 +67,7 @@ namespace Worldbreaker.UI
 			mesh.SurfaceSetMaterial(0, _material);
 
 			GetNode<MeshInstance3D>("MeshInstance3D").Mesh = mesh;
-			if (InputRayPickable)
-				BuildCollision(normalDir);
+			BuildCollision(normalDir);
 		}
 
 		private void BuildCollision(Vector3 normal)

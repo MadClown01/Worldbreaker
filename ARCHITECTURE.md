@@ -6,10 +6,10 @@
 
 ## Model, view and presenter
 
-- **Models** own gameplay state and rules independently of the scene tree. [Tile](scripts/systems/Tile.cs) stores geometry and neighbour IDs. [Firefight](scripts/systems/Firefight.cs) owns the infantry, selection, target eligibility and shot resolution.
-- **Views** render state and report input. The [tile view](Tile.cs) builds a mesh from the tile geometry and adds a pickable collision shape on occupied hexes.
-- **Presenters** connect models to views. [TilePresenter](scripts/TilePresenter.cs) binds a tile model to its view, forwards clicks by tile ID and updates the infantry marker's label and tile highlight.
+- **Models** own gameplay state and rules independently of the scene tree. [Tile](scripts/systems/Tile.cs) stores geometry and neighbour IDs. [Firefight](scripts/systems/Firefight.cs) owns infantry positions, movement and attack eligibility, and shot resolution.
+- **Views** render state and report input. The [tile view](Tile.cs) builds its mesh and collision shape from the tile geometry. Selection, reachable destinations and valid targets determine which hexes accept input.
+- **Presenters** connect models to views. [InfantryPresenter](scripts/InfantryPresenter.cs) updates each infantry marker and label as the unit moves or dies.
 
 ## Scene wiring
 
-- In `_Ready()`, the [battle scene bootstrapper](scripts/BattleScene.cs) creates the models and binds the tile views. On a click, it passes the tile ID to the firefight model and refreshes both presenters after an accepted action.
+- In `_Ready()`, the [battle scene bootstrapper](scripts/BattleScene.cs) creates the models and binds the tile views. On a click, it passes the tile ID to the firefight model and refreshes the board and infantry after an accepted action.

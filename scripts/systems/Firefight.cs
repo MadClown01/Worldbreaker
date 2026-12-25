@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 
 namespace Worldbreaker.Systems;
 
-public sealed class Firefight(Tile friendlyTile, Tile enemyTile)
+public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictionary<int, Tile> board)
 {
 	private const int ShotDamage = 3;
+	private const int ActionsPerTurn = 2;
 
 	private enum Phase { Player, EnemyAiming, EnemyRecovering }
 	private Phase _phase = Phase.Player;
@@ -13,15 +15,17 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile)
 	public Infantry Enemy { get; private set; } = new(enemyTile, IsFriendly: false);
 	public bool FriendlySelected { get; private set; }
 	public bool PlayerHasFired { get; private set; }
+	public int ActionsRemaining { get; private set; } = ActionsPerTurn;
 	public bool Finished => !Friendly.IsAlive || !Enemy.IsAlive;
 	public bool IsEnemyTurn => _phase != Phase.Player;
 	public bool CanEndTurn => !Finished && !IsEnemyTurn;
-	public bool EnemyIsTargetable => FriendlySelected && CanEndTurn && !PlayerHasFired
+	public bool CanSelectFriendly => CanEndTurn && ActionsRemaining > 0;
+	public bool EnemyIsTargetable => FriendlySelected && CanSelectFriendly && !PlayerHasFired
 		&& Friendly.Tile.NeighborIds.Contains(Enemy.Tile.Id);
 
 	public bool ClickTile(int tileId)
 	{
-		if (!CanEndTurn || PlayerHasFired)
+		if (!CanSelectFriendly)
 			return false;
 
 		if (tileId == Friendly.Tile.Id)
@@ -30,13 +34,61 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile)
 			return true;
 		}
 
-		if (tileId != Enemy.Tile.Id || !EnemyIsTargetable)
+		if (tileId == Enemy.Tile.Id)
+			return TryPlayerShot();
+
+		if (!GetReachableTiles().TryGetValue(tileId, out var cost))
+			return false;
+
+		Friendly = Friendly with { Tile = board[tileId] };
+		SpendActions(cost);
+		return true;
+	}
+
+	public IReadOnlyDictionary<int, int> GetReachableTiles()
+	{
+		var costs = new Dictionary<int, int>();
+		if (!CanSelectFriendly || !FriendlySelected)
+			return costs;
+
+		int origin = Friendly.Tile.Id;
+		int occupied = Enemy.Tile.Id;
+		var frontier = new Queue<int>();
+		costs.Add(origin, 0);
+		frontier.Enqueue(origin);
+
+		while (frontier.TryDequeue(out var current))
+		{
+			int nextCost = costs[current] + 1;
+			if (nextCost > ActionsRemaining)
+				continue;
+
+			foreach (int neighbor in board[current].NeighborIds)
+			{
+				if (neighbor != occupied && board.ContainsKey(neighbor) && costs.TryAdd(neighbor, nextCost))
+					frontier.Enqueue(neighbor);
+			}
+		}
+
+		costs.Remove(origin);
+		return costs;
+	}
+
+	private bool TryPlayerShot()
+	{
+		if (!EnemyIsTargetable)
 			return false;
 
 		Enemy = ApplyShot(Enemy);
-		FriendlySelected = false;
 		PlayerHasFired = true;
+		SpendActions(ActionsRemaining);
 		return true;
+	}
+
+	private void SpendActions(int cost)
+	{
+		ActionsRemaining -= cost;
+		FriendlySelected = CanSelectFriendly;
 	}
 
 	public bool TryEndPlayerTurn()
@@ -68,6 +120,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile)
 			return;
 
 		PlayerHasFired = false;
+		ActionsRemaining = ActionsPerTurn;
 		_phase = Phase.Player;
 	}
 

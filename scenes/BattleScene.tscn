@@ -30,40 +30,41 @@ script = ExtResource("2_battle")
 TileScene = ExtResource("1_ltshs")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=654377496]
-position = Vector3(0, 5, 4)
-rotation = Vector3(-0.8960554, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 0.62469506, 0.7808688, 0, -0.7808688, 0.62469506, 0, 5, 4)
 projection = 1
 size = 7.6
 script = ExtResource("3_camera")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1998244644]
-rotation = Vector3(-1, -0.4, 0)
+transform = Transform3D(0.921061, 0.32768422, -0.2104036, 0, 0.5403023, 0.84147096, 0.38941833, -0.77504605, 0.49765134, 0, 0, 0)
 light_energy = 1.4
 
 [node name="Area3D" parent="." unique_id=1320823522 instance=ExtResource("1_ltshs")]
 
-[node name="ShotAudio" type="AudioStreamPlayer" parent="."]
+[node name="ShotAudio" type="AudioStreamPlayer" parent="." unique_id=1004828466]
 stream = ExtResource("4_volley")
 volume_db = -6.0
 max_polyphony = 2
 
-[node name="ArtilleryAmbience" type="AudioStreamPlayer" parent="."]
+[node name="ArtilleryAmbience" type="AudioStreamPlayer" parent="." unique_id=1357540095]
 stream = ExtResource("5_artillery")
 volume_db = -4.0
 autoplay = true
 bus = &"Artillery"
 
-[node name="ArtilleryReports" type="AudioStreamPlayer" parent="."]
+[node name="ArtilleryReports" type="AudioStreamPlayer" parent="." unique_id=1780373523]
 stream = SubResource("AudioStreamRandomizer_artillery")
 volume_db = -8.5
 max_polyphony = 4
 bus = &"Artillery"
 script = ExtResource("6_reports")
+MinimumInterval = 3.3
+MaximumInterval = 6.2
 
-[node name="ReportTimer" type="Timer" parent="ArtilleryReports"]
+[node name="ReportTimer" type="Timer" parent="ArtilleryReports" unique_id=1340264027]
 one_shot = true
 
-[node name="DistantRifleCracks" type="AudioStreamPlayer" parent="."]
+[node name="DistantRifleCracks" type="AudioStreamPlayer" parent="." unique_id=541962054]
 stream = SubResource("AudioStreamRandomizer_rifles")
 volume_db = -18.0
 pitch_scale = 0.76
@@ -73,26 +74,27 @@ FirstDelay = 3.2
 MinimumInterval = 7.5
 MaximumInterval = 13.0
 
-[node name="ReportTimer" type="Timer" parent="DistantRifleCracks"]
+[node name="ReportTimer" type="Timer" parent="DistantRifleCracks" unique_id=1863567374]
 one_shot = true
 
-[node name="BattleHud" type="CanvasLayer" parent="."]
+[node name="BattleHud" type="CanvasLayer" parent="." unique_id=1650903675]
 
-[node name="TurnLabel" type="Label" parent="BattleHud"]
+[node name="TurnLabel" type="Label" parent="BattleHud" unique_id=1225131882]
+anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -144.0
 offset_top = 18.0
 offset_right = 144.0
 offset_bottom = 58.0
-mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.08, 0.09, 0.1, 1)
 theme_override_constants/outline_size = 8
-theme_override_colors/font_outline_color = Color(0.08, 0.09, 0.10, 1)
 theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="EndTurnButton" type="Button" parent="BattleHud"]
+[node name="EndTurnButton" type="Button" parent="BattleHud" unique_id=253646018]
+anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0

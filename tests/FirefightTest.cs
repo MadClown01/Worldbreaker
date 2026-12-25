@@ -1,3 +1,4 @@
+using System.Linq;
 using GdUnit4;
 using Worldbreaker.Systems;
 using static GdUnit4.Assertions;
@@ -10,9 +11,10 @@ public class FirefightTest
 	[TestCase]
 	public void EachSideCanShootOncePerTurn()
 	{
-		var friendly = new Tile { Id = 0, NeighborIds = { 1 } };
+		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };
 		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
-		var fight = new Firefight(friendly, enemy);
+		var destination = new Tile { Id = 2, NeighborIds = { 0 } };
+		var fight = CreateFight(friendly, enemy, destination);
 
 		AssertBool(fight.EnemyIsTargetable).IsFalse();
 		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
@@ -25,7 +27,10 @@ public class FirefightTest
 		AssertBool(fight.CanEndTurn).IsTrue();
 		AssertBool(fight.EnemyIsTargetable).IsFalse();
 
-		AssertBool(fight.ClickTile(friendly.Id)).IsFalse();
+		AssertInt(fight.ActionsRemaining).IsEqual(0);
+		AssertBool(fight.GetReachableTiles().ContainsKey(destination.Id)).IsFalse();
+		AssertBool(fight.ClickTile(destination.Id)).IsFalse();
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(friendly.Id);
 		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
 		AssertInt(fight.Enemy.Hp).IsEqual(7);
 
@@ -52,7 +57,7 @@ public class FirefightTest
 	{
 		var friendly = new Tile { Id = 0 };
 		var enemy = new Tile { Id = 1 };
-		var fight = new Firefight(friendly, enemy);
+		var fight = CreateFight(friendly, enemy);
 
 		fight.ClickTile(friendly.Id);
 
@@ -72,7 +77,7 @@ public class FirefightTest
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1 } };
 		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
-		var fight = new Firefight(friendly, enemy);
+		var fight = CreateFight(friendly, enemy);
 
 		for (int turn = 0; turn < 4; turn++)
 		{
@@ -95,7 +100,7 @@ public class FirefightTest
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1 } };
 		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
-		var fight = new Firefight(friendly, enemy);
+		var fight = CreateFight(friendly, enemy);
 
 		for (int turn = 0; turn < 3; turn++)
 		{
@@ -114,4 +119,57 @@ public class FirefightTest
 		AssertBool(fight.Finished).IsTrue();
 		AssertBool(fight.TryEndPlayerTurn()).IsFalse();
 	}
+
+	[TestCase]
+	public void UnitCanFireAfterMovingOneHex()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 0, 2 } };
+		var destination = new Tile { Id = 2, NeighborIds = { 0, 1 } };
+		var fight = CreateFight(friendly, enemy, destination);
+		AssertBool(fight.ClickTile(destination.Id)).IsFalse();
+
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertBool(fight.ClickTile(destination.Id)).IsTrue();
+		AssertInt(fight.ActionsRemaining).IsEqual(1);
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
+		AssertInt(fight.Enemy.Hp).IsEqual(7);
+		AssertInt(fight.ActionsRemaining).IsEqual(0);
+		AssertBool(fight.ClickTile(friendly.Id)).IsFalse();
+	}
+
+	[TestCase]
+	public void TwoHexMoveSpendsTheTurnAndCannotCrossAnOccupiedHex()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 0, 3, 4 } };
+		var intermediate = new Tile { Id = 2, NeighborIds = { 0, 3 } };
+		var destination = new Tile { Id = 3, NeighborIds = { 1, 2 } };
+		var blocked = new Tile { Id = 4, NeighborIds = { 1 } };
+		var fight = CreateFight(friendly, enemy, intermediate, destination, blocked);
+
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		var reachable = fight.GetReachableTiles();
+		AssertInt(reachable[intermediate.Id]).IsEqual(1);
+		AssertInt(reachable[destination.Id]).IsEqual(2);
+		AssertBool(reachable.ContainsKey(enemy.Id)).IsFalse();
+		AssertBool(fight.ClickTile(blocked.Id)).IsFalse();
+		AssertBool(fight.ClickTile(destination.Id)).IsTrue();
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
+		AssertInt(fight.ActionsRemaining).IsEqual(0);
+		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
+		AssertInt(fight.Enemy.Hp).IsEqual(10);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(7);
+		fight.FinishEnemyTurn();
+		AssertInt(fight.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
+	}
+
+	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles) =>
+		new(friendly, enemy, otherTiles.Append(friendly).Append(enemy).ToDictionary(tile => tile.Id));
 }

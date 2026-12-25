@@ -30,7 +30,7 @@
 ### Ground combat
 
 - [ ] Add tanks and artillery alongside infantry on a fully visible battlefield.
-- [ ] Allow movement and an attack in the same turn while enforcing one unit per hex.
+- [x] Allow movement and an attack in the same turn while enforcing one unit per hex.
 - [ ] Trigger automatic overwatch fire when an enemy moves into range.
 - [ ] Verify that wounded units retain their full damage potential.
 - [ ] Show the damage range and its probability before the player commits to an attack.
