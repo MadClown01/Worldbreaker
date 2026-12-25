@@ -21,7 +21,9 @@ namespace Worldbreaker.UI
 		public override void _InputEvent(Camera3D camera, InputEvent @event, Vector3 eventPosition,
 			Vector3 normal, int shapeIdx)
 		{
-			if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+			var outward = GlobalBasis * Data.SurfaceNormal;
+			if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click
+				&& outward.Dot(-camera.ProjectRayNormal(click.Position)) > 0f)
 				Clicked?.Invoke();
 		}
 
@@ -38,13 +40,7 @@ namespace Worldbreaker.UI
 
 			var positions = new System.Collections.Generic.List<Vector3>();
 			var normals = new System.Collections.Generic.List<Vector3>();
-			var normal = Vector3.Zero;
-
-			// Godot uses clockwise winding for front faces.
-			for (int i = 0; i < n; i++)
-				normal += (vertices[(i + 1) % n] - center).Cross(vertices[i] - center);
-
-			var normalDir = normal.Normalized();
+			var normalDir = Data.SurfaceNormal;
 			const float faceScale = 0.965f;
 
 			for (int i = 0; i < n; i++)

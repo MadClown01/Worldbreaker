@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using System.Linq;
+using GdUnit4;
+using Godot;
+using Worldbreaker.Systems;
+using static GdUnit4.Assertions;
+
+namespace Worldbreaker.Tests;
+
+[TestSuite]
+public class HexasphereTest
+{
+	[TestCase(2, 42)]
+	[TestCase(3, 92)]
+	public void SubdivisionMakesAClosedSphereWithTwelvePentagons(int frequency, int expectedCount)
+	{
+		const float radius = 6f;
+		var tiles = Hexasphere.Create(frequency, radius);
+		var board = tiles.ToDictionary(tile => tile.Id);
+		var cornerIds = new Dictionary<Vector3, int>();
+		var edges = new Dictionary<(int, int), List<int>>();
+
+		AssertInt(tiles.Count).IsEqual(expectedCount);
+		AssertInt(tiles.Count(tile => tile.IsPentagon)).IsEqual(12);
+
+		foreach (var tile in tiles)
+		{
+			int sides = tile.IsPentagon ? 5 : 6;
+			AssertInt(tile.Vertices.Count).IsEqual(sides);
+			AssertInt(tile.NeighborIds.Distinct().Count()).IsEqual(sides);
+			AssertBool(Mathf.IsEqualApprox(tile.Center.Length(), radius)).IsTrue();
+			foreach (int neighbor in tile.NeighborIds)
+				AssertBool(board[neighbor].NeighborIds.Contains(tile.Id)).IsTrue();
+
+			for (int i = 0; i < sides; i++)
+			{
+				var current = tile.Vertices[i];
+				var next = tile.Vertices[(i + 1) % sides];
+				AssertBool(Mathf.IsEqualApprox(current.Length(), radius)).IsTrue();
+				AssertBool((next - tile.Center).Cross(current - tile.Center).Dot(tile.SurfaceNormal) > 0f)
+					.IsTrue();
+
+				cornerIds.TryAdd(current, cornerIds.Count);
+				cornerIds.TryAdd(next, cornerIds.Count);
+				int a = cornerIds[current];
+				int b = cornerIds[next];
+				var edge = a < b ? (a, b) : (b, a);
+				if (!edges.TryGetValue(edge, out var owners))
+				{
+					owners = new List<int>();
+					edges.Add(edge, owners);
+				}
+				owners.Add(tile.Id);
+			}
+		}
+
+		foreach (var owners in edges.Values)
+		{
+			AssertInt(owners.Count).IsEqual(2);
+			AssertBool(board[owners[0]].NeighborIds.Contains(owners[1])).IsTrue();
+		}
+		AssertInt(cornerIds.Count - edges.Count + tiles.Count).IsEqual(2);
+
+		var visited = new HashSet<int> { tiles[0].Id };
+		var pending = new Queue<int>(visited);
+		while (pending.TryDequeue(out int id))
+		{
+			foreach (int neighbor in board[id].NeighborIds)
+			{
+				if (visited.Add(neighbor))
+					pending.Enqueue(neighbor);
+			}
+		}
+		AssertInt(visited.Count).IsEqual(tiles.Count);
+
+		var regenerated = Hexasphere.Create(frequency, radius);
+		for (int i = 0; i < tiles.Count; i++)
+		{
+			AssertInt(regenerated[i].Id).IsEqual(tiles[i].Id);
+			AssertBool(regenerated[i].Center == tiles[i].Center).IsTrue();
+			AssertBool(regenerated[i].NeighborIds.SequenceEqual(tiles[i].NeighborIds)).IsTrue();
+		}
+	}
+
+	[TestCase]
+	public void InfantryCanMoveOntoAndFireFromAPentagon()
+	{
+		var tiles = Hexasphere.Create(3, 6f);
+		var pentagon = tiles.First(tile => tile.IsPentagon);
+		var friendly = tiles[pentagon.NeighborIds[0]];
+		var enemy = tiles[pentagon.NeighborIds.First(id => friendly.NeighborIds.Contains(id))];
+		var fight = new Firefight(friendly, enemy, tiles.ToDictionary(tile => tile.Id));
+
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertInt(fight.GetReachableTiles()[pentagon.Id]).IsEqual(1);
+		AssertBool(fight.ClickTile(pentagon.Id)).IsTrue();
+		AssertBool(fight.Friendly.Tile.IsPentagon).IsTrue();
+		AssertBool(fight.EnemyIsTargetable).IsTrue();
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(7);
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		fight.FinishEnemyTurn();
+		AssertBool(fight.ClickTile(pentagon.Id)).IsTrue();
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertBool(fight.Friendly.Tile.IsPentagon).IsFalse();
+	}
+}

@@ -15,7 +15,6 @@ internal sealed class InfantryPresenter
 		var markerColor = isFriendly ? new Color(0.35f, 0.75f, 1f) : new Color(1f, 0.34f, 0.24f);
 		_marker = new MeshInstance3D
 		{
-			Position = tile.Data.Center + Vector3.Up * 0.16f,
 			Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.31f, Height = 0.32f },
 			MaterialOverride = new StandardMaterial3D { AlbedoColor = markerColor }
 		};
@@ -23,12 +22,12 @@ internal sealed class InfantryPresenter
 
 		_label = new Label3D
 		{
-			Position = tile.Data.Center + Vector3.Up * 0.76f,
 			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
 			FontSize = 48,
 			PixelSize = 0.0045f
 		};
 		tile.AddChild(_label);
+		PlaceOnTile(tile);
 	}
 
 	public void Refresh(TileView tile, bool isAlive, string label)
@@ -43,12 +42,20 @@ internal sealed class InfantryPresenter
 		{
 			_marker.Reparent(tile, keepGlobalTransform: false);
 			_label.Reparent(tile, keepGlobalTransform: false);
-			_marker.Position = tile.Data.Center + Vector3.Up * 0.16f;
-			_label.Position = tile.Data.Center + Vector3.Up * 0.76f;
 			_tile = tile;
+			PlaceOnTile(tile);
 		}
 
 		_label.Text = label;
+	}
+
+	private void PlaceOnTile(TileView tile)
+	{
+		var normal = tile.Data.SurfaceNormal;
+		var center = tile.Data.Center;
+		_marker.Basis = new Basis(new Quaternion(Vector3.Up, normal));
+		_marker.Position = center + normal * 0.16f;
+		_label.Position = center + normal * 0.76f;
 	}
 
 	private void RemoveUnit()

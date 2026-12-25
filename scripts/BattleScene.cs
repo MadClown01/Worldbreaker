@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using RedBlobHexagons;
 using Worldbreaker.Systems;
 using TileView = Worldbreaker.UI.Tile;
 
@@ -11,8 +10,8 @@ public partial class BattleScene : Node3D
 {
 	[Export] public PackedScene TileScene { get; set; }
 
-	private const int Columns = 6;
-	private const int Rows = 5;
+	private const int PlanetFrequency = 3;
+	private const float PlanetRadius = 6f;
 	private static readonly float[] TileShades = [0.31f, 0.39f, 0.35f, 0.44f, 0.37f];
 	private readonly Dictionary<int, TileView> _tileViews = new();
 
@@ -25,19 +24,16 @@ public partial class BattleScene : Node3D
 
 	public override void _Ready()
 	{
-		var friendlyHex = new Hex(0, 0);
-		var enemyHex = friendlyHex.Neighbor(0);
-		var unitLayout = new Layout(Layout.pointy, new Point(1, 1), new Point(0, 0));
-		var enemyOffset = unitLayout.HexToPixel(enemyHex);
-		var layout = new Layout(Layout.pointy, new Point(1, 1),
-			new Point(-enemyOffset.x / 2, -enemyOffset.y / 2));
+		var tiles = Hexasphere.Create(PlanetFrequency, PlanetRadius);
+		var pentagon = tiles.First(tile => tile.IsPentagon);
+		var friendlyTile = tiles[pentagon.NeighborIds[0]];
+		var enemyTile = tiles[pentagon.NeighborIds.First(id => friendlyTile.NeighborIds.Contains(id))];
+		_firefight = new Firefight(friendlyTile, enemyTile, tiles.ToDictionary(tile => tile.Id));
+		var startingView = (pentagon.SurfaceNormal + friendlyTile.SurfaceNormal + enemyTile.SurfaceNormal).Normalized();
+		GetNode<BattleCamera>("Camera3D").FocusOn(GlobalPosition, GlobalBasis * startingView);
+		AddPlanetCore();
 
-		var tiles = CreateBoard(layout);
-		var friendlyTile = tiles[friendlyHex];
-		var enemyTile = tiles[enemyHex];
-		_firefight = new Firefight(friendlyTile, enemyTile, tiles.Values.ToDictionary(tile => tile.Id));
-
-		foreach (var tile in tiles.Values)
+		foreach (var tile in tiles)
 		{
 			var view = tile == friendlyTile ? GetNode<TileView>("Area3D")
 				: AddTileView(tile == enemyTile ? "EnemyTile" : $"Tile_{tile.Id}");
@@ -55,42 +51,21 @@ public partial class BattleScene : Node3D
 		Refresh();
 	}
 
-	private static Dictionary<Hex, Tile> CreateBoard(Layout layout)
+	private void AddPlanetCore()
 	{
-		var tiles = new Dictionary<Hex, Tile>();
-		for (int row = 0; row < Rows; row++)
+		float radius = PlanetRadius * 0.94f;
+		AddChild(new MeshInstance3D
 		{
-			for (int column = 0; column < Columns; column++)
+			Name = "PlanetCore",
+			Mesh = new SphereMesh { Radius = radius, Height = radius * 2f },
+			MaterialOverride = new StandardMaterial3D
 			{
-				var offset = new OffsetCoord(column - (Columns - 1) / 2, row - Rows / 2);
-				var hex = OffsetCoord.RoffsetToCube(OffsetCoord.ODD, offset);
-				var tile = new Tile
-				{
-					Id = row * Columns + column,
-					Center = ToBoardPosition(layout.HexToPixel(hex))
-				};
-				foreach (var corner in layout.PolygonCorners(hex))
-					tile.Vertices.Add(ToBoardPosition(corner));
-
-				// The layout returns corners counterclockwise when viewed from above in Godot.
-				tile.Vertices.Reverse();
-				tiles.Add(hex, tile);
-			}
-		}
-
-		foreach (var (hex, tile) in tiles)
-		{
-			foreach (var direction in Hex.directions)
-			{
-				if (tiles.TryGetValue(hex.Add(direction), out var neighbor))
-					tile.NeighborIds.Add(neighbor.Id);
-			}
-		}
-
-		return tiles;
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				AlbedoColor = new Color(0.10f, 0.11f, 0.12f)
+			},
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		});
 	}
-
-	private static Vector3 ToBoardPosition(Point point) => new((float)point.x, 0, (float)point.y);
 
 	private static Color GetTileColor(int tileId)
 	{
@@ -143,8 +118,8 @@ public partial class BattleScene : Node3D
 	{
 		_shotAudio.Play();
 
-		var start = attacker.Tile.Center + Vector3.Up * 0.25f;
-		var end = defender.Tile.Center + Vector3.Up * 0.25f;
+		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * 0.25f;
+		var end = defender.Tile.Center + defender.Tile.SurfaceNormal * 0.25f;
 		var tracer = new MeshInstance3D
 		{
 			Position = (start + end) / 2f,
@@ -157,7 +132,7 @@ public partial class BattleScene : Node3D
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 		};
 		AddChild(tracer);
-		tracer.LookAt(ToGlobal(end));
+		tracer.LookAt(ToGlobal(end), GlobalBasis * attacker.Tile.SurfaceNormal);
 
 		var flash = CreateTween();
 		flash.TweenInterval(0.18);
