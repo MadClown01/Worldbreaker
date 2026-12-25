@@ -9,9 +9,15 @@ namespace Worldbreaker;
 public partial class BattleScene : Node3D
 {
 	[Export] public PackedScene TileScene { get; set; }
+	[Export] public Material OrbitalTrailMaterial { get; set; }
+	[Export] public Material OrbitalShellGlow { get; set; }
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
+	private const float OrbitalTrailLength = PlanetRadius * 6f;
+	private const float OrbitalShellRadius = 0.055f;
+	// Match the approach whistle before the impact in orbital-bombardment.ogg.
+	private const double BombardmentFlightTime = 0.34;
 	private readonly Dictionary<int, TileView> _tileViews = new();
 	private readonly Queue<PhysicsRayQueryParameters3D> _clickRays = new();
 
@@ -21,7 +27,12 @@ public partial class BattleScene : Node3D
 	private InfantryPresenter _enemy;
 	private Label _turnLabel;
 	private Button _endTurnButton;
+	private Button _bombardmentButton;
+	private Label _bombardmentStatus;
+	private bool _targetingBombardment;
+	private bool _bombardmentIncoming;
 	private AudioStreamPlayer _shotAudio;
+	private AudioStreamPlayer _bombardmentAudio;
 
 	public override void _Ready()
 	{
@@ -49,7 +60,12 @@ public partial class BattleScene : Node3D
 
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
+		var fleetAbilities = GetNode<Control>("BattleHud/FleetAbilities");
+		_bombardmentButton = fleetAbilities.GetNode<Button>("Abilities/BombardmentButton");
+		_bombardmentStatus = fleetAbilities.GetNode<Label>("Abilities/BombardmentStatus");
+		_bombardmentButton.Toggled += OnBombardmentToggled;
 		_shotAudio = GetNode<AudioStreamPlayer>("ShotAudio");
+		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
 		_endTurnButton.Pressed += OnEndTurnPressed;
 		Refresh();
 	}
@@ -62,6 +78,26 @@ public partial class BattleScene : Node3D
 		ray.CollideWithAreas = true;
 		ray.CollideWithBodies = false;
 		_clickRays.Enqueue(ray);
+	}
+
+	public override void _UnhandledKeyInput(InputEvent @event)
+	{
+		if (@event.IsActionPressed("fleet_unlimited"))
+		{
+			_firefight.EnableUnlimitedFleetAbilities();
+			Refresh();
+		}
+		else if (@event.IsActionPressed("fleet_bombardment"))
+		{
+			if (!_bombardmentButton.Disabled)
+				OnBombardmentToggled(!_targetingBombardment);
+		}
+		else
+		{
+			return;
+		}
+
+		GetViewport().SetInputAsHandled();
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -102,6 +138,15 @@ public partial class BattleScene : Node3D
 
 	private void OnTileClicked(int tileId)
 	{
+		if (_bombardmentIncoming)
+			return;
+
+		if (_targetingBombardment)
+		{
+			BeginBombardment(_tileViews[tileId].Data);
+			return;
+		}
+
 		if (!_firefight.ClickTile(tileId))
 			return;
 
@@ -110,9 +155,15 @@ public partial class BattleScene : Node3D
 		Refresh();
 	}
 
+	private void OnBombardmentToggled(bool pressed)
+	{
+		_targetingBombardment = pressed && _firefight.CanBombard && !_bombardmentIncoming;
+		Refresh();
+	}
+
 	private void OnEndTurnPressed()
 	{
-		if (!_firefight.TryEndPlayerTurn())
+		if (_bombardmentIncoming || !_firefight.TryEndPlayerTurn())
 			return;
 
 		Refresh();
@@ -158,8 +209,117 @@ public partial class BattleScene : Node3D
 		flash.TweenCallback(Callable.From(tracer.QueueFree));
 	}
 
+	private void BeginBombardment(Tile tile)
+	{
+		_targetingBombardment = false;
+		_bombardmentIncoming = true;
+		_bombardmentAudio.Play();
+		Refresh();
+
+		var normal = tile.SurfaceNormal;
+		var surface = tile.Center + normal * (tile.Terrain == TerrainType.Mountain ? 0.82f : 0.12f);
+		var orientation = new Basis(new Quaternion(Vector3.Up, normal));
+		var material = new StandardMaterial3D
+		{
+			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			AlbedoColor = new Color(0.62f, 0.84f, 1f)
+		};
+		var shell = new MeshInstance3D
+		{
+			Name = "IncomingOrbitalStrike",
+			Position = surface + normal * OrbitalTrailLength,
+			Mesh = new SphereMesh { Radius = OrbitalShellRadius, Height = OrbitalShellRadius * 2f, RadialSegments = 12, Rings = 6 },
+			MaterialOverride = new StandardMaterial3D
+			{
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				AlbedoColor = new Color(0.84f, 0.95f, 1f)
+			},
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		};
+		shell.AddChild(new MeshInstance3D
+		{
+			Name = "ShellGlow",
+			Mesh = new QuadMesh { Size = new Vector2(0.52f, 0.52f) },
+			MaterialOverride = OrbitalShellGlow,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		});
+		shell.AddChild(new OmniLight3D
+		{
+			Name = "ShellLight",
+			LightColor = new Color(0.58f, 0.79f, 1f),
+			LightEnergy = 10.5f,
+			OmniRange = 9f,
+			OmniAttenuation = 0.8f
+		});
+
+		var trail = new MeshInstance3D
+		{
+			Name = "OrbitalTrail",
+			Basis = orientation,
+			Position = surface + normal * (OrbitalTrailLength / 2f),
+			Scale = new Vector3(1f, OrbitalTrailLength, 1f),
+			Mesh = new CylinderMesh
+			{
+				Height = 1f, BottomRadius = 0.09f, TopRadius = 0.01f,
+				RadialSegments = 8, Rings = 0, CapTop = false, CapBottom = false
+			},
+			MaterialOverride = OrbitalTrailMaterial,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		};
+		var targetRing = new MeshInstance3D
+		{
+			Name = "OrbitalTargetRing",
+			Basis = orientation,
+			Position = surface,
+			Mesh = new TorusMesh { InnerRadius = 0.53f, OuterRadius = 0.61f, Rings = 32, RingSegments = 8 },
+			MaterialOverride = material,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		};
+		AddChild(targetRing);
+		AddChild(trail);
+		AddChild(shell);
+
+		var descent = CreateTween();
+		descent.TweenProperty(shell, "position", surface + normal * OrbitalShellRadius, BombardmentFlightTime)
+			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		descent.TweenCallback(Callable.From(() =>
+		{
+			shell.QueueFree();
+			trail.QueueFree();
+			targetRing.QueueFree();
+			_bombardmentIncoming = false;
+			bool landed = _firefight.TryBombard(tile.Id);
+			if (landed)
+				ShowBombardmentImpact(surface + normal * 0.50f);
+			Refresh(friendlyHit: landed && tile.Id == _firefight.Friendly.Tile.Id);
+		}));
+	}
+
+	private void ShowBombardmentImpact(Vector3 position)
+	{
+		_camera.ShakeImpact();
+		var impact = new Sprite3D
+		{
+			Name = "OrbitalImpact",
+			Texture = _bombardmentButton.Icon,
+			Position = position,
+			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+			PixelSize = 0.0045f,
+			Scale = Vector3.One * 0.35f,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		};
+		AddChild(impact);
+
+		var plume = CreateTween();
+		plume.TweenProperty(impact, "scale", Vector3.One * 1.25f, 0.32)
+			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		plume.TweenProperty(impact, "modulate:a", 0f, 0.55);
+		plume.TweenCallback(Callable.From(impact.QueueFree));
+	}
+
 	private void Refresh(bool friendlyHit = false)
 	{
+		_targetingBombardment &= _firefight.CanBombard;
 		var friendlyStatus = $"Friendly infantry\n{_firefight.Friendly.Hp} HP";
 		if (friendlyHit)
 			friendlyStatus += " · Hit";
@@ -179,7 +339,14 @@ public partial class BattleScene : Node3D
 		_friendly.Refresh(_tileViews[_firefight.Friendly.Tile.Id], _firefight.Friendly.IsAlive, friendlyStatus);
 		_enemy.Refresh(_tileViews[_firefight.Enemy.Tile.Id], _firefight.Enemy.IsAlive, enemyStatus);
 		RefreshTiles();
-		_endTurnButton.Disabled = !_firefight.CanEndTurn;
+		_bombardmentButton.Disabled = _bombardmentIncoming || !_firefight.CanBombard;
+		_bombardmentButton.SetPressedNoSignal(_targetingBombardment);
+		_bombardmentStatus.Text = _bombardmentIncoming ? "Strike incoming"
+			: _targetingBombardment ? "Select one tile"
+			: _firefight.UnlimitedFleetAbilities ? "Unlimited uses"
+			: _firefight.BombardmentUsed ? "Used this turn"
+			: $"{Firefight.BombardmentDamage} damage · Once per turn";
+		_endTurnButton.Disabled = _bombardmentIncoming || !_firefight.CanEndTurn;
 		_turnLabel.Text = _firefight.IsEnemyTurn ? "Enemy Turn"
 			: !_firefight.Friendly.IsAlive ? "Defeat"
 			: !_firefight.Enemy.IsAlive ? "Victory"
@@ -191,6 +358,13 @@ public partial class BattleScene : Node3D
 		var reachable = _firefight.GetReachableTiles();
 		foreach (var (id, view) in _tileViews)
 		{
+			if (_targetingBombardment || _bombardmentIncoming)
+			{
+				view.InputRayPickable = _targetingBombardment;
+				view.SetColor(view.BaseColor);
+				continue;
+			}
+
 			bool friendly = id == _firefight.Friendly.Tile.Id && _firefight.CanSelectFriendly;
 			bool target = id == _firefight.Enemy.Tile.Id && _firefight.EnemyIsTargetable;
 			int moveCost = reachable.GetValueOrDefault(id);

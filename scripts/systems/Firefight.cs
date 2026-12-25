@@ -5,6 +5,8 @@ namespace Worldbreaker.Systems;
 
 public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictionary<int, Tile> board)
 {
+	public const int BombardmentDamage = 7;
+
 	private const int ShotDamage = 3;
 	private const int ActionsPerTurn = 2;
 
@@ -15,10 +17,13 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public Infantry Enemy { get; private set; } = new(enemyTile, IsFriendly: false);
 	public bool FriendlySelected { get; private set; }
 	public bool PlayerHasFired { get; private set; }
+	public bool BombardmentUsed { get; private set; }
+	public bool UnlimitedFleetAbilities { get; private set; }
 	public int ActionsRemaining { get; private set; } = ActionsPerTurn;
 	public bool Finished => !Friendly.IsAlive || !Enemy.IsAlive;
 	public bool IsEnemyTurn => _phase != Phase.Player;
 	public bool CanEndTurn => !Finished && !IsEnemyTurn;
+	public bool CanBombard => CanEndTurn && (UnlimitedFleetAbilities || !BombardmentUsed);
 	public bool CanSelectFriendly => CanEndTurn && ActionsRemaining > 0;
 	public bool EnemyIsTargetable => FriendlySelected && CanSelectFriendly && !PlayerHasFired
 		&& Friendly.Tile.NeighborIds.Contains(Enemy.Tile.Id);
@@ -75,12 +80,30 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		return costs;
 	}
 
+	public void EnableUnlimitedFleetAbilities() => UnlimitedFleetAbilities = true;
+
+	public bool TryBombard(int tileId)
+	{
+		if (!CanBombard || !board.ContainsKey(tileId))
+			return false;
+
+		BombardmentUsed = true;
+		if (Friendly.Tile.Id == tileId)
+			Friendly = ApplyDamage(Friendly, BombardmentDamage);
+		else if (Enemy.Tile.Id == tileId)
+			Enemy = ApplyDamage(Enemy, BombardmentDamage);
+
+		if (Finished)
+			FriendlySelected = false;
+		return true;
+	}
+
 	private bool TryPlayerShot()
 	{
 		if (!EnemyIsTargetable)
 			return false;
 
-		Enemy = ApplyShot(Enemy);
+		Enemy = ApplyDamage(Enemy, ShotDamage);
 		PlayerHasFired = true;
 		SpendActions(ActionsRemaining);
 		return true;
@@ -111,7 +134,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (!Enemy.Tile.NeighborIds.Contains(Friendly.Tile.Id))
 			return false;
 
-		Friendly = ApplyShot(Friendly);
+		Friendly = ApplyDamage(Friendly, ShotDamage);
 		return true;
 	}
 
@@ -121,11 +144,12 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			return;
 
 		PlayerHasFired = false;
+		BombardmentUsed = false;
 		ActionsRemaining = ActionsPerTurn;
 		_phase = Phase.Player;
 	}
 
-	private static Infantry ApplyShot(Infantry target) => target with { Hp = Math.Max(0, target.Hp - ShotDamage) };
+	private static Infantry ApplyDamage(Infantry target, int damage) => target with { Hp = Math.Max(0, target.Hp - damage) };
 
 	public sealed record Infantry(Tile Tile, bool IsFriendly, int Hp = 10)
 	{

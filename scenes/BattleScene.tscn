@@ -10,6 +10,62 @@
 [ext_resource type="AudioStream" uid="uid://cmu36218e2icx" path="res://assets/orbital-gun-discharge.ogg" id="8_orbital"]
 [ext_resource type="AudioStream" uid="uid://ilcgt0hieui5" path="res://assets/distant-battery-salvo.ogg" id="9_salvo"]
 [ext_resource type="AudioStream" uid="uid://pm8chxychhuj" path="res://assets/distant-rifle-cracks.ogg" id="10_rifles"]
+[ext_resource type="Texture2D" uid="uid://dcgkh8lq87liq" path="res://assets/orbital-bombardment.png" id="11_bombardment"]
+[ext_resource type="AudioStream" uid="uid://j43gspwtoaww" path="res://assets/orbital-bombardment.ogg" id="12_bombardment_audio"]
+
+[sub_resource type="Shader" id="Shader_orbital_trail"]
+code = "shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+
+varying float trail_height;
+
+void vertex() {
+	trail_height = VERTEX.y + 0.5;
+}
+
+void fragment() {
+	float glow = pow(1.0 - clamp(trail_height, 0.0, 1.0), 1.4);
+	ALBEDO = vec3(0.38, 0.72, 1.0);
+	ALPHA = 0.72 * glow;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_orbital_trail"]
+shader = SubResource("Shader_orbital_trail")
+
+[sub_resource type="Shader" id="Shader_orbital_shell_glow"]
+code = "shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+
+void fragment() {
+	float glow = pow(max(1.0 - length(UV * 2.0 - 1.0), 0.0), 2.2);
+	ALBEDO = vec3(0.58, 0.83, 1.0) * 3.0;
+	ALPHA = glow;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_orbital_shell_glow"]
+shader = SubResource("Shader_orbital_shell_glow")
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fleet"]
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+bg_color = Color(0.068, 0.087, 0.118, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.31, 0.39, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [sub_resource type="Environment" id="Environment_planet"]
 background_mode = 1
@@ -36,6 +92,8 @@ stream_0/stream = ExtResource("10_rifles")
 [node name="BattleScene" type="Node3D" unique_id=420775610]
 script = ExtResource("2_battle")
 TileScene = ExtResource("1_ltshs")
+OrbitalTrailMaterial = SubResource("ShaderMaterial_orbital_trail")
+OrbitalShellGlow = SubResource("ShaderMaterial_orbital_shell_glow")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=654377496]
 transform = Transform3D(1, 0, 0, 0, 0.62469506, 0.7808688, 0, -0.7808688, 0.62469506, 0, 5, 4)
@@ -56,6 +114,11 @@ environment = SubResource("Environment_planet")
 stream = ExtResource("4_volley")
 volume_db = -6.0
 max_polyphony = 2
+
+[node name="BombardmentAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("12_bombardment_audio")
+volume_db = -3.0
+max_polyphony = 6
 
 [node name="ArtilleryAmbience" type="AudioStreamPlayer" parent="." unique_id=1357540095]
 stream = ExtResource("5_artillery")
@@ -89,6 +152,41 @@ MaximumInterval = 13.0
 one_shot = true
 
 [node name="BattleHud" type="CanvasLayer" parent="." unique_id=1650903675]
+
+[node name="FleetAbilities" type="PanelContainer" parent="BattleHud"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -276.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 149.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_fleet")
+
+[node name="Abilities" type="VBoxContainer" parent="BattleHud/FleetAbilities"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="BattleHud/FleetAbilities/Abilities"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Fleet Abilities"
+
+[node name="BombardmentButton" type="Button" parent="BattleHud/FleetAbilities/Abilities"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
+tooltip_text = "Deal 7 damage to the unit on one tile. Press 1 to select or cancel."
+theme_override_constants/icon_max_width = 42
+theme_override_font_sizes/font_size = 15
+toggle_mode = true
+text = "Orbital Bombardment  [1]"
+icon = ExtResource("11_bombardment")
+expand_icon = true
+
+[node name="BombardmentStatus" type="Label" parent="BattleHud/FleetAbilities/Abilities"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.71, 0.77, 0.84, 1)
+theme_override_font_sizes/font_size = 14
 
 [node name="TurnLabel" type="Label" parent="BattleHud" unique_id=1225131882]
 anchors_preset = 5

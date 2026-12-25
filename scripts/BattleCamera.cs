@@ -34,6 +34,19 @@ public partial class BattleCamera : Camera3D
 		UpdateOrbit();
 	}
 
+	public void ShakeImpact()
+	{
+		var origin = new Vector2(HOffset, VOffset);
+		var shake = CreateTween();
+		shake.TweenMethod(Callable.From<float>(progress =>
+		{
+			float decay = 1f - progress;
+			float strength = Size * 0.024f * decay * decay;
+			HOffset = origin.X + Mathf.Sin(progress * Mathf.Tau * 7f) * strength;
+			VOffset = origin.Y + Mathf.Cos(progress * Mathf.Tau * 9f) * strength * 0.65f;
+		}), 0f, 1f, 0.42);
+	}
+
 	public override void _Process(double delta)
 	{
 		var direction = Input.GetVector("camera_orbit_west", "camera_orbit_east",

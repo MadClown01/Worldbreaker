@@ -192,6 +192,74 @@ public class FirefightTest
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(ice.Id);
 	}
 
+	[TestCase]
+	public void BombardmentHitsOneTileAndResetsOnTheNextPlayerTurn()
+	{
+		var friendly = new Tile { Id = 0 };
+		var enemy = new Tile { Id = 1 };
+		var fight = CreateFight(friendly, enemy);
+
+		AssertBool(fight.TryBombard(-1)).IsFalse();
+		AssertBool(fight.TryBombard(enemy.Id)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(3);
+		AssertInt(fight.Friendly.Hp).IsEqual(10);
+		AssertInt(fight.ActionsRemaining).IsEqual(2);
+		AssertBool(fight.TryBombard(enemy.Id)).IsFalse();
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.TryBombard(enemy.Id)).IsFalse();
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		fight.FinishEnemyTurn();
+
+		AssertBool(fight.TryBombard(enemy.Id)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(0);
+		AssertBool(fight.Finished).IsTrue();
+	}
+
+	[TestCase]
+	public void BombardmentCanHitEmptyTerrainOrFriendlyInfantry()
+	{
+		var friendly = new Tile { Id = 0 };
+		var enemy = new Tile { Id = 1 };
+		var ocean = new Tile { Id = 2, Terrain = TerrainType.Ocean };
+		var fight = CreateFight(friendly, enemy, ocean);
+
+		AssertBool(fight.TryBombard(ocean.Id)).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(10);
+		AssertInt(fight.Enemy.Hp).IsEqual(10);
+		AssertBool(fight.CanBombard).IsFalse();
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+
+		AssertBool(fight.TryBombard(friendly.Id)).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(3);
+		AssertInt(fight.Enemy.Hp).IsEqual(10);
+	}
+
+	[TestCase]
+	public void UnlimitedFleetAbilitiesRemoveTheUseLimitDuringPlayerTurns()
+	{
+		var friendly = new Tile { Id = 0 };
+		var enemy = new Tile { Id = 1 };
+		var empty = new Tile { Id = 2 };
+		var fight = CreateFight(friendly, enemy, empty);
+
+		AssertBool(fight.TryBombard(empty.Id)).IsTrue();
+		AssertBool(fight.CanBombard).IsFalse();
+		fight.EnableUnlimitedFleetAbilities();
+		AssertBool(fight.CanBombard).IsTrue();
+		AssertBool(fight.TryBombard(enemy.Id)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(3);
+		AssertBool(fight.CanBombard).IsTrue();
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.TryBombard(empty.Id)).IsFalse();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertBool(fight.TryBombard(empty.Id)).IsTrue();
+		AssertBool(fight.CanBombard).IsTrue();
+	}
+
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles) =>
 		new(friendly, enemy, otherTiles.Append(friendly).Append(enemy).ToDictionary(tile => tile.Id));
 }

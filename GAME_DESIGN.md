@@ -11,6 +11,8 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - The player sees reachable empty tiles and remaining action points. A unit can move up to two tiles or fire after moving at most one tile. Firing ends the unit's turn.
 - Ocean and mountains block infantry movement. Reachable highlights show paths around them.
 - Players can see whose turn it is and whether their infantry has used its shot. On its turn, the enemy fires once if the friendly unit is adjacent.
+- Orbital Bombardment targets one tile per player turn and deals 7 damage to any unit on that tile. Players can see whether the ability is ready, targeting, or used.
+- Press 1 to select or cancel Orbital Bombardment. Press 0 to enable unlimited fleet ability uses for the current battle.
 - Players can see their infantry's HP. A unit that reaches zero HP is removed from the board and the result appears in the turn indicator.
 
 ## Later gameplay
