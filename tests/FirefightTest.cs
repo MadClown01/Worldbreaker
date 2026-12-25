@@ -82,9 +82,36 @@ public class FirefightTest
 		}
 
 		AssertInt(fight.Friendly.Hp).IsEqual(0);
+		AssertBool(fight.Friendly.IsAlive).IsFalse();
+		AssertBool(fight.Enemy.IsAlive).IsTrue();
 		AssertBool(fight.IsEnemyTurn).IsFalse();
 		AssertBool(fight.Finished).IsTrue();
 		AssertBool(fight.TryEndPlayerTurn()).IsFalse();
 		AssertBool(fight.ClickTile(friendly.Id)).IsFalse();
+	}
+
+	[TestCase]
+	public void VictoryEndsTheFirefightWhenTheEnemyDies()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 1 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
+		var fight = new Firefight(friendly, enemy);
+
+		for (int turn = 0; turn < 3; turn++)
+		{
+			AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+			AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+			AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+			AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+			fight.FinishEnemyTurn();
+		}
+
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(0);
+		AssertBool(fight.Enemy.IsAlive).IsFalse();
+		AssertBool(fight.Friendly.IsAlive).IsTrue();
+		AssertBool(fight.Finished).IsTrue();
+		AssertBool(fight.TryEndPlayerTurn()).IsFalse();
 	}
 }

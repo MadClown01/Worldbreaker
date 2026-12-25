@@ -182,12 +182,12 @@ public partial class BattleScene : Node3D
 		else if (_firefight.PlayerHasFired && !_firefight.IsEnemyTurn)
 			enemyStatus += " · Hit";
 
-		_friendly.Refresh(friendlyStatus, selected: selected);
-		_enemy.Refresh(enemyStatus, target: target);
+		_friendly.Refresh(_firefight.Friendly.IsAlive, friendlyStatus, selected: selected);
+		_enemy.Refresh(_firefight.Enemy.IsAlive, enemyStatus, target: target);
 		_endTurnButton.Disabled = !_firefight.CanEndTurn;
 		_turnLabel.Text = _firefight.IsEnemyTurn ? "Enemy Turn"
-			: _firefight.Friendly.Hp == 0 ? "Defeat"
-			: _firefight.Enemy.Hp == 0 ? "Victory"
+			: !_firefight.Friendly.IsAlive ? "Defeat"
+			: !_firefight.Enemy.IsAlive ? "Victory"
 			: "Your Turn";
 	}
 }
