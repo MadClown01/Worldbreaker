@@ -30,22 +30,19 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public Base FriendlyBase { get; private set; } = new(friendlyBaseTile);
 	public Base EnemyBase { get; private set; } = new(enemyBaseTile);
 	public bool FriendlySelected => _selectedKind.HasValue;
-	public Tile PlayerShotTarget { get; private set; }
-	public bool PlayerHasFired => PlayerShotTarget is not null;
 	public bool BombardmentUsed { get; private set; }
 	public bool UnlimitedFleetAbilities { get; private set; }
-	public int ActionsRemaining { get; private set; } = ActionsPerTurn;
 	public bool Finished => FriendlyBase.Hp == 0 || EnemyBase.Hp == 0;
 	public bool IsEnemyTurn => _phase != Phase.Player;
 	public bool CanEndTurn => !Finished && !IsEnemyTurn;
 	public bool CanBombard => CanEndTurn && (UnlimitedFleetAbilities || !BombardmentUsed);
-	public bool CanSelectFriendly => CanEndTurn && FriendlyUnits.Any(unit => unit.IsAlive) && ActionsRemaining > 0;
+	public bool CanOrder(Unit unit) => CanEndTurn && unit is { IsAlive: true, ActionsRemaining: > 0 };
 	public bool EnemyIsTargetable => ExpectedShotDamage > 0;
 	public int ExpectedShotDamage => ShotDamageAt(Enemy.Tile.Id);
 
 	public int ShotDamageAt(int tileId)
 	{
-		if (!FriendlySelected || !CanSelectFriendly || PlayerHasFired || !IsInRange(SelectedUnit, tileId))
+		if (!CanOrder(SelectedUnit) || !IsInRange(SelectedUnit, tileId))
 			return 0;
 
 		if (tileId == EnemyBase.Tile.Id)
@@ -83,14 +80,14 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public bool ClickTile(int tileId, out Tile arrivalFrom)
 	{
 		arrivalFrom = null;
-		if (!CanSelectFriendly)
+		if (!CanEndTurn)
 			return false;
 
 		var unit = FriendlyUnits.FirstOrDefault(unit => unit.IsAlive && unit.Tile.Id == tileId);
 		if (unit is not null)
 		{
-			_selectedKind = unit.Kind;
-			return true;
+			_selectedKind = CanOrder(unit) ? unit.Kind : null;
+			return FriendlySelected;
 		}
 
 		if (tileId == EnemyBase.Tile.Id || (Enemy.IsAlive && tileId == Enemy.Tile.Id))
@@ -100,8 +97,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			return false;
 
 		arrivalFrom = board[route.Previous];
-		_friendlyUnits[SelectedUnit.Kind] = SelectedUnit with { Tile = board[tileId] };
-		SpendActions(route.Cost);
+		SpendActions(SelectedUnit with { Tile = board[tileId], ActionsRemaining = SelectedUnit.ActionsRemaining - route.Cost });
 		return true;
 	}
 
@@ -127,7 +123,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	private Dictionary<int, (int Cost, int Previous)> FindMovementRoutes()
 	{
 		var routes = new Dictionary<int, (int Cost, int Previous)>();
-		if (!CanSelectFriendly || !FriendlySelected)
+		if (!CanOrder(SelectedUnit))
 			return routes;
 
 		int origin = SelectedUnit.Tile.Id;
@@ -139,7 +135,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		while (frontier.TryDequeue(out var current))
 		{
 			int nextCost = routes[current].Cost + 1;
-			if (nextCost > ActionsRemaining)
+			if (nextCost > SelectedUnit.ActionsRemaining)
 				continue;
 
 			foreach (int neighbor in board[current].NeighborIds)
@@ -193,15 +189,14 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		else
 			Enemy = ApplyDamage(Enemy, damage);
 
-		PlayerShotTarget = board[tileId];
-		SpendActions(ActionsRemaining);
+		SpendActions(SelectedUnit with { ActionsRemaining = 0, ShotTarget = board[tileId] });
 		return true;
 	}
 
-	private void SpendActions(int cost)
+	private void SpendActions(Unit unit)
 	{
-		ActionsRemaining -= cost;
-		if (!CanSelectFriendly)
+		_friendlyUnits[unit.Kind] = unit;
+		if (!CanOrder(unit))
 			DeselectFriendly();
 	}
 
@@ -246,9 +241,9 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (_phase != Phase.EnemyRecovering)
 			return;
 
-		PlayerShotTarget = null;
+		foreach (var unit in FriendlyUnits.Where(unit => unit.IsAlive).ToArray())
+			_friendlyUnits[unit.Kind] = unit with { ActionsRemaining = ActionsPerTurn, ShotTarget = null };
 		BombardmentUsed = false;
-		ActionsRemaining = ActionsPerTurn;
 		_phase = Phase.Player;
 	}
 
@@ -263,6 +258,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	public sealed record Unit(Tile Tile, bool IsFriendly, int Hp = 10, UnitKind Kind = UnitKind.Infantry)
 	{
+		public int ActionsRemaining { get; init; } = ActionsPerTurn;
+		public Tile ShotTarget { get; init; }
 		public bool IsAlive => Hp > 0;
 		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank => 2, _ => 1 };
 		public string Name => Kind switch

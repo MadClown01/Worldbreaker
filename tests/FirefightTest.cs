@@ -18,7 +18,7 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
 		AssertBool(fight.EnemyIsTargetable).IsTrue();
 		AssertInt(fight.GetMovementPath(destination.Id).Count).IsEqual(2);
-		int actionsBefore = fight.ActionsRemaining;
+		int actionsBefore = fight.Friendly.ActionsRemaining;
 
 		fight.DeselectFriendly();
 
@@ -27,7 +27,7 @@ public class FirefightTest
 		AssertInt(fight.GetMovementPath(destination.Id).Count).IsEqual(0);
 		AssertBool(fight.ClickTile(destination.Id)).IsFalse();
 		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
-		AssertInt(fight.ActionsRemaining).IsEqual(actionsBefore);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(actionsBefore);
 		AssertInt(fight.Enemy.Hp).IsEqual(10);
 		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
 		AssertBool(fight.EnemyIsTargetable).IsTrue();
@@ -52,7 +52,7 @@ public class FirefightTest
 		AssertBool(fight.CanEndTurn).IsTrue();
 		AssertBool(fight.EnemyIsTargetable).IsFalse();
 
-		AssertInt(fight.ActionsRemaining).IsEqual(0);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(0);
 		AssertBool(fight.GetReachableTiles().ContainsKey(destination.Id)).IsFalse();
 		AssertBool(fight.ClickTile(destination.Id)).IsFalse();
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(friendly.Id);
@@ -166,12 +166,12 @@ public class FirefightTest
 
 		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
 		AssertBool(fight.ClickTile(destination.Id)).IsTrue();
-		AssertInt(fight.ActionsRemaining).IsEqual(1);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(1);
 		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
 
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
 		AssertInt(fight.Enemy.Hp).IsEqual(7);
-		AssertInt(fight.ActionsRemaining).IsEqual(0);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(0);
 		AssertBool(fight.ClickTile(friendly.Id)).IsFalse();
 	}
 
@@ -194,7 +194,7 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(destination.Id, out var arrivalFrom)).IsTrue();
 		AssertInt(arrivalFrom.Id).IsEqual(intermediate.Id);
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
-		AssertInt(fight.ActionsRemaining).IsEqual(0);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(0);
 		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
 		AssertInt(fight.Enemy.Hp).IsEqual(10);
 
@@ -202,7 +202,7 @@ public class FirefightTest
 		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
 		AssertInt(fight.Friendly.Hp).IsEqual(7);
 		fight.FinishEnemyTurn();
-		AssertInt(fight.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(2);
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
 	}
 
@@ -222,7 +222,7 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(ocean.Id)).IsFalse();
 		AssertBool(fight.ClickTile(mountain.Id)).IsFalse();
 		AssertBool(fight.ClickTile(blocked.Id)).IsFalse();
-		AssertInt(fight.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(2);
 		AssertInt(fight.GetReachableTiles()[ice.Id]).IsEqual(2);
 		AssertBool(fight.ClickTile(ice.Id)).IsTrue();
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(ice.Id);
@@ -239,7 +239,7 @@ public class FirefightTest
 		AssertBool(fight.TryBombard(enemy.Id)).IsTrue();
 		AssertInt(fight.Enemy.Hp).IsEqual(3);
 		AssertInt(fight.Friendly.Hp).IsEqual(10);
-		AssertInt(fight.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(2);
 		AssertBool(fight.TryBombard(enemy.Id)).IsFalse();
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
 		AssertBool(fight.TryBombard(enemy.Id)).IsFalse();
@@ -308,7 +308,7 @@ public class FirefightTest
 		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
 		AssertInt(fight.GetMovementPath(2).Count).IsEqual(0);
 		AssertBool(fight.ClickTile(91)).IsFalse();
-		AssertInt(fight.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(2);
 	}
 
 	[TestCase]
@@ -400,7 +400,41 @@ public class FirefightTest
 		AssertInt(fight.ShotDamageAt(target.Id)).IsEqual(3);
 		AssertBool(fight.ClickTile(target.Id)).IsTrue();
 		AssertInt(fight.Enemy.Hp).IsEqual(7);
-		AssertInt(fight.ActionsRemaining).IsEqual(0);
+		AssertInt(fight.FriendlyUnits.Single(unit => unit.Kind == kind).ActionsRemaining).IsEqual(0);
+	}
+
+	[TestCase]
+	public void EachUnitSpendsAndResetsItsOwnActionPoints()
+	{
+		var infantry = new Tile { Id = 0, NeighborIds = { 1 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
+		var tank = new Tile { Id = 2, NeighborIds = { 1 } };
+		var gun = new Tile { Id = 3, NeighborIds = { 4 } };
+		var destination = new Tile { Id = 4, NeighborIds = { 1 } };
+		var fight = CreateFight(infantry, enemy, tank, gun, destination);
+		fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, tank);
+		fight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, gun);
+
+		AssertBool(fight.ClickTile(infantry.Id)).IsTrue();
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+		AssertBool(fight.ClickTile(tank.Id)).IsTrue();
+		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(2);
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+		AssertBool(fight.ClickTile(infantry.Id)).IsFalse();
+		AssertBool(fight.ClickTile(gun.Id)).IsTrue();
+		AssertBool(fight.ClickTile(destination.Id)).IsTrue();
+		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(1);
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(1);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		fight.FinishEnemyTurn();
+		foreach (var unit in fight.FriendlyUnits)
+		{
+			AssertInt(unit.ActionsRemaining).IsEqual(2);
+			AssertBool(unit.ShotTarget is null).IsTrue();
+		}
 	}
 
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles)

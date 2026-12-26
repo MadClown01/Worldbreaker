@@ -339,7 +339,7 @@ public partial class BattleScene : Node3D
 				_tileIdentifier.Text = $"Tile {hovered.Data.Id}";
 		}
 
-		bool preview = _firefight.FriendlySelected && _firefight.CanSelectFriendly
+		bool preview = _firefight.CanOrder(_firefight.SelectedUnit)
 			&& !_targetingBombardment && !_bombardmentIncoming && !_camera.IsDragging
 			&& hovered is { InputRayPickable: true } && hovered.Data.Id != _firefight.SelectedUnit?.Tile.Id;
 		UpdateOrderPreview(preview ? hovered : null);
@@ -662,8 +662,8 @@ public partial class BattleScene : Node3D
 				status += " · Hit";
 			else if (_firefight.CanEndTurn)
 			{
-				status += $" · {_firefight.ActionsRemaining} AP";
-				if (_firefight.PlayerHasFired)
+				status += $" · {unit.ActionsRemaining} AP";
+				if (unit.ShotTarget is not null)
 					status += "\nShot used";
 			}
 
@@ -673,7 +673,7 @@ public partial class BattleScene : Node3D
 		var enemyStatus = $"Enemy infantry\n{_firefight.Enemy.Hp} HP";
 		if (_firefight.EnemyIsTargetable)
 			enemyStatus += " · Right-click to fire";
-		else if (_firefight.PlayerShotTarget == _firefight.Enemy.Tile && !_firefight.IsEnemyTurn)
+		else if (_firefight.FriendlyUnits.Any(unit => unit.ShotTarget == _firefight.Enemy.Tile) && !_firefight.IsEnemyTurn)
 			enemyStatus += " · Hit";
 
 		var enemy = _firefight.Enemy;
@@ -745,7 +745,7 @@ public partial class BattleScene : Node3D
 				continue;
 			}
 
-			bool friendly = _firefight.CanSelectFriendly && _firefight.FriendlyUnits.Any(unit => unit.IsAlive && unit.Tile.Id == id);
+			bool friendly = _firefight.FriendlyUnits.Any(unit => unit.Tile.Id == id && _firefight.CanOrder(unit));
 			bool target = _firefight.ShotDamageAt(id) > 0;
 			int moveCost = reachable.GetValueOrDefault(id);
 			view.InputRayPickable = friendly || target || moveCost > 0;
