@@ -68,6 +68,7 @@ public partial class BattleScene : Node3D
 	private Label _unitCardHp;
 	private Label _turnLabel;
 	private Button _endTurnButton;
+	private Button _waitButton;
 	private Button _bombardmentButton;
 	private Label _bombardmentStatus;
 	private bool _targetingBombardment;
@@ -120,13 +121,16 @@ public partial class BattleScene : Node3D
 		_unitCardTitle = _unitCard.GetNode<Label>("Details/Title");
 		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
+		_waitButton = GetNode<Button>("BattleHud/WaitButton");
 		var fleetAbilities = GetNode<Control>("BattleHud/FleetAbilities");
 		_bombardmentButton = fleetAbilities.GetNode<Button>("Abilities/BombardmentButton");
 		_bombardmentStatus = fleetAbilities.GetNode<Label>("Abilities/BombardmentStatus");
 		_bombardmentButton.Toggled += OnBombardmentToggled;
 		_shotAudio = GetNode<AudioStreamPlayer>("ShotAudio");
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
-		_endTurnButton.Pressed += OnEndTurnPressed;
+		_endTurnButton.Pressed += OnTurnButtonPressed;
+		_waitButton.Pressed += OnWaitPressed;
+		SelectNextUnit();
 		Refresh();
 	}
 
@@ -139,6 +143,19 @@ public partial class BattleScene : Node3D
 	{
 		if (@event is InputEventMouse mouse)
 			_pointerPosition = mouse.Position;
+
+		if (@event is not InputEventKey { Keycode: Key.Space or Key.Enter or Key.KpEnter } key)
+			return;
+
+		// Handle both edges before GUI input so a focused button cannot also activate.
+		GetViewport().SetInputAsHandled();
+		if (!key.Pressed || key.Echo)
+			return;
+
+		if (key.Keycode == Key.Space)
+			OnWaitPressed();
+		else
+			OnTurnButtonPressed();
 	}
 
 	private void OnPointerExited() => _pointerPosition = null;
@@ -477,7 +494,35 @@ public partial class BattleScene : Node3D
 			_friendly[unit.Kind].MoveTo(tile, arrivalFrom.Center);
 		else
 			ShowShot(unit, tile.Data);
+		if (!_firefight.HasOrders(_firefight.SelectedUnit))
+		{
+			_firefight.DeselectFriendly();
+			SelectNextUnit(unit.Kind);
+		}
 		Refresh();
+	}
+
+	private void OnWaitPressed()
+	{
+		if (_targetingBombardment || _bombardmentIncoming || !_firefight.HasOrders(_firefight.SelectedUnit))
+			return;
+
+		var kind = _firefight.SelectedUnit.Kind;
+		_firefight.WaitSelectedUnit();
+		SelectNextUnit(kind);
+		Refresh();
+	}
+
+	private bool SelectNextUnit(Firefight.UnitKind? after = null)
+	{
+		var unit = _firefight.NextUnit(after);
+		if (unit is null)
+			return false;
+
+		_firefight.ClickTile(unit.Tile.Id);
+		_inspection = Inspection.FriendlyUnit;
+		_inspectedKind = unit.Kind;
+		return true;
 	}
 
 	private void OnBombardmentToggled(bool pressed)
@@ -486,9 +531,18 @@ public partial class BattleScene : Node3D
 		Refresh();
 	}
 
-	private void OnEndTurnPressed()
+	private void OnTurnButtonPressed()
 	{
-		if (_bombardmentIncoming || !_firefight.TryEndPlayerTurn())
+		if (_targetingBombardment || _bombardmentIncoming || !_firefight.CanEndTurn)
+			return;
+
+		if (SelectNextUnit(_firefight.SelectedUnit?.Kind))
+		{
+			Refresh();
+			return;
+		}
+
+		if (!_firefight.TryEndPlayerTurn())
 			return;
 
 		Refresh();
@@ -504,6 +558,7 @@ public partial class BattleScene : Node3D
 		turn.TweenCallback(Callable.From(() =>
 		{
 			_firefight.FinishEnemyTurn();
+			SelectNextUnit();
 			Refresh();
 		}));
 	}
@@ -697,7 +752,12 @@ public partial class BattleScene : Node3D
 			: _firefight.UnlimitedFleetAbilities ? "Unlimited uses"
 			: _firefight.BombardmentUsed ? "Used this turn"
 			: $"{Firefight.BombardmentDamage} damage · Once per turn";
-		_endTurnButton.Disabled = _bombardmentIncoming || !_firefight.CanEndTurn;
+		bool canGuide = !_targetingBombardment && !_bombardmentIncoming && _firefight.CanEndTurn;
+		bool hasNext = _firefight.NextUnit() is not null;
+		_endTurnButton.Text = hasNext ? "Next Unit (Enter)" : "End Turn (Enter)";
+		_endTurnButton.Disabled = !canGuide;
+		_endTurnButton.Modulate = canGuide && !hasNext ? new Color("a9ebbf") : Colors.White;
+		_waitButton.Visible = canGuide && _firefight.HasOrders(_firefight.SelectedUnit);
 		_turnLabel.Text = _firefight.FriendlyBase.Hp == 0 ? "Defeat"
 			: _firefight.EnemyBase.Hp == 0 ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"

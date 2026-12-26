@@ -437,6 +437,40 @@ public class FirefightTest
 		}
 	}
 
+	[TestCase]
+	public void NextUnitSkipsSpentBlockedAndWaitingUnits()
+	{
+		var infantry = new Tile { Id = 0, NeighborIds = { 1 } };
+		var enemy = new Tile { Id = 1 };
+		var gun = new Tile { Id = 2, NeighborIds = { 91 } };
+		var tank = new Tile { Id = 3, NeighborIds = { 1 } };
+		var fight = CreateFight(infantry, enemy, gun, tank);
+		fight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, gun);
+		fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, tank);
+
+		AssertInt(fight.NextUnit().Tile.Id).IsEqual(infantry.Id);
+		fight.ClickTile(infantry.Id);
+		fight.ClickTile(enemy.Id);
+		AssertInt(fight.NextUnit(Firefight.UnitKind.Infantry).Tile.Id).IsEqual(tank.Id);
+
+		fight.ClickTile(tank.Id);
+		fight.WaitSelectedUnit();
+		AssertBool(fight.NextUnit() is null).IsTrue();
+		AssertBool(fight.ClickTile(tank.Id)).IsTrue();
+		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(2);
+		fight.WaitSelectedUnit();
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertInt(fight.NextUnit(Firefight.UnitKind.Infantry).Tile.Id).IsEqual(tank.Id);
+
+		fight.EnableUnlimitedFleetAbilities();
+		fight.TryBombard(tank.Id);
+		fight.TryBombard(tank.Id);
+		AssertInt(fight.NextUnit(Firefight.UnitKind.Infantry).Tile.Id).IsEqual(infantry.Id);
+	}
+
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles)
 	{
 		var friendlyBase = new Tile { Id = 91 };

@@ -12,6 +12,8 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.
 - The player starts with infantry, a field gun and a medium tank. Left-click a friendly unit to select it. Right-click a highlighted destination to move or a valid target to fire.
 - The player sees reachable empty tiles and each unit’s action points. Each unit starts the turn with two points and spends one per tile moved. It can fire after moving at most one tile, and firing spends that unit’s remaining points.
+- At turn start and when a unit finishes acting, the game selects the next unit with a legal order. Next Unit cycles through these units. Wait skips the selected unit for the rest of the cycle while preserving its AP for manual orders. When no units need orders, the button highlights End Turn for the player to confirm.
+- Press Space to wait with the selected unit. Press Enter to select the next unit or end the turn when End Turn is shown.
 - The player can fire at opposing units and bases up to one tile away with infantry, two with the medium tank, and three with the field gun. Hovering over a reachable tile previews its movement path. Hovering over a valid target previews the damage.
 - Oceans, mountains and both bases block infantry movement. Reachable highlights show paths around them.
 - Players can see whose turn it is and whether their infantry has used its shot. Shots deal 3 damage. The enemy fires once per turn, prioritising adjacent units over the base.
