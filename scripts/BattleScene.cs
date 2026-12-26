@@ -11,11 +11,13 @@ public partial class BattleScene : Node3D
 {
 	[Export] public PackedScene TileScene { get; set; }
 	[Export] public PackedScene SpaceshipScene { get; set; }
+	[Export] public PackedScene BaseBuildingScene { get; set; }
 	[Export] public Material OrbitalTrailMaterial { get; set; }
 	[Export] public Material OrbitalShellGlow { get; set; }
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
+	private const int FriendlyBaseHp = 20;
 	private const float ShipFadeDuration = 0.35f;
 	private const float ShipOrbitSpeed = 0.022f;
 	private const float ReferenceOrbitRadius = PlanetRadius + 6.8f;
@@ -34,7 +36,9 @@ public partial class BattleScene : Node3D
 	// Match the approach whistle before the impact in orbital-bombardment.ogg.
 	private const double BombardmentFlightTime = 0.34;
 	private readonly Dictionary<int, TileView> _tileViews = new();
-	private readonly Queue<PhysicsRayQueryParameters3D> _clickRays = new();
+	private readonly Queue<(PhysicsRayQueryParameters3D Ray, MouseButton Button)> _clickRays = new();
+	private enum Inspection { None, FriendlyInfantry, EnemyInfantry, FriendlyBase }
+	private Inspection _inspection;
 
 	private BattleCamera _camera;
 	private Node3D _orbitingShips;
@@ -46,6 +50,11 @@ public partial class BattleScene : Node3D
 	private Firefight _firefight;
 	private InfantryPresenter _friendly;
 	private InfantryPresenter _enemy;
+	private Node3D _friendlyBase;
+	private TileView _baseTileView;
+	private Control _unitCard;
+	private Label _unitCardTitle;
+	private Label _unitCardHp;
 	private Label _turnLabel;
 	private Button _endTurnButton;
 	private Button _bombardmentButton;
@@ -80,8 +89,12 @@ public partial class BattleScene : Node3D
 		}
 		_friendly = new InfantryPresenter(_tileViews[friendlyTile.Id], _firefight.Friendly.IsFriendly);
 		_enemy = new InfantryPresenter(_tileViews[enemyTile.Id], _firefight.Enemy.IsFriendly);
+		AddFriendlyBase(tiles, startingView, friendlyTile, enemyTile);
 
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
+		_unitCard = GetNode<Control>("BattleHud/UnitCard");
+		_unitCardTitle = _unitCard.GetNode<Label>("Details/Title");
+		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
 		var fleetAbilities = GetNode<Control>("BattleHud/FleetAbilities");
 		_bombardmentButton = fleetAbilities.GetNode<Button>("Abilities/BombardmentButton");
@@ -116,6 +129,24 @@ public partial class BattleScene : Node3D
 		_orbitingShips.Visible = progress > 0f;
 	}
 
+	private void AddFriendlyBase(IReadOnlyList<Tile> tiles, Vector3 startingView, Tile friendlyTile, Tile enemyTile)
+	{
+		float startingLongitude = Mathf.Atan2(startingView.X, startingView.Z);
+		var baseTile = tiles
+			.Where(tile => tile.Terrain == TerrainType.Grass && tile != friendlyTile && tile != enemyTile
+				&& tile.NeighborIds.Any(id => tiles[id].Terrain == TerrainType.Ocean))
+			.MaxBy(tile => Mathf.Wrap(Mathf.Atan2(tile.SurfaceNormal.X, tile.SurfaceNormal.Z) - startingLongitude,
+				-Mathf.Pi, Mathf.Pi));
+
+		var up = baseTile.SurfaceNormal;
+		var west = up.Cross(Vector3.Up).Normalized();
+		_friendlyBase = BaseBuildingScene.Instantiate<Node3D>();
+		_friendlyBase.Name = "FriendlyBase";
+		_friendlyBase.Transform = new Transform3D(new Basis(up.Cross(west), up, west), baseTile.Center);
+		_baseTileView = _tileViews[baseTile.Id];
+		_baseTileView.AddChild(_friendlyBase);
+	}
+
 	private void AddOrbitingShips()
 	{
 		_shipFadeProgress = _camera.IsAtMaximumZoomOut ? 1f : 0f;
@@ -148,14 +179,14 @@ public partial class BattleScene : Node3D
 			.Cast<OmniLight3D>().Select(light => (light, light.LightColor)).ToArray();
 	}
 
-	private void QueueTileClick(Vector2 position)
+	private void QueueTileClick(Vector2 position, MouseButton button)
 	{
 		var origin = _camera.ProjectRayOrigin(position);
 		var direction = _camera.ProjectRayNormal(position);
 		var ray = PhysicsRayQueryParameters3D.Create(origin, origin + direction * _camera.Far);
 		ray.CollideWithAreas = true;
 		ray.CollideWithBodies = false;
-		_clickRays.Enqueue(ray);
+		_clickRays.Enqueue((ray, button));
 	}
 
 	public override void _UnhandledKeyInput(InputEvent @event)
@@ -180,13 +211,24 @@ public partial class BattleScene : Node3D
 
 	public override void _PhysicsProcess(double delta)
 	{
-		while (_clickRays.TryDequeue(out var ray))
+		while (_clickRays.TryDequeue(out var click))
 		{
+			var (ray, button) = click;
+			ray.CollisionMask = _targetingBombardment ? TileView.SurfacePickingLayer
+				: TileView.SurfacePickingLayer | TileView.EntityPickingLayer;
 			var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-			if (hit.TryGetValue("collider", out var collider)
-				&& collider.AsGodotObject() is TileView { InputRayPickable: true } tile
-				&& (tile.GlobalBasis * tile.Data.SurfaceNormal).Dot(ray.From - ray.To) > 0f)
-				OnTileClicked(tile.Data.Id);
+			if (!hit.TryGetValue("collider", out var collider) || collider.AsGodotObject() is not Area3D area)
+				continue;
+
+			var entity = area.CollisionLayer == TileView.EntityPickingLayer ? area.GetParent() : null;
+			var tile = area as TileView ?? entity?.GetParent() as TileView;
+			if (tile is null || (tile.GlobalBasis * tile.Data.SurfaceNormal).Dot(ray.From - ray.To) <= 0f)
+				continue;
+
+			if (button == MouseButton.Left)
+				OnTileSelected(tile, entity == _friendlyBase);
+			else
+				OnTileOrdered(tile, entity == _friendlyBase);
 		}
 	}
 
@@ -214,18 +256,31 @@ public partial class BattleScene : Node3D
 		return view;
 	}
 
-	private void OnTileClicked(int tileId)
+	private void OnTileSelected(TileView tile, bool hitBase)
 	{
-		if (_bombardmentIncoming)
-			return;
-
 		if (_targetingBombardment)
 		{
-			BeginBombardment(_tileViews[tileId].Data);
+			BeginBombardment(tile.Data);
 			return;
 		}
 
-		if (!_firefight.ClickTile(tileId))
+		int tileId = tile.Data.Id;
+		_inspection = hitBase ? Inspection.FriendlyBase
+			: _firefight.Friendly.IsAlive && tileId == _firefight.Friendly.Tile.Id ? Inspection.FriendlyInfantry
+			: _firefight.Enemy.IsAlive && tileId == _firefight.Enemy.Tile.Id ? Inspection.EnemyInfantry
+			: tile == _baseTileView ? Inspection.FriendlyBase
+			: _inspection;
+		if (!hitBase && !_bombardmentIncoming && tileId == _firefight.Friendly.Tile.Id && _firefight.ClickTile(tileId))
+			Refresh();
+		else
+			RefreshUnitCard();
+	}
+
+	private void OnTileOrdered(TileView tile, bool hitBase)
+	{
+		int tileId = tile.Data.Id;
+		if (hitBase || _targetingBombardment || _bombardmentIncoming || !tile.InputRayPickable
+			|| tileId == _firefight.Friendly.Tile.Id || !_firefight.ClickTile(tileId))
 			return;
 
 		if (tileId == _firefight.Enemy.Tile.Id)
@@ -410,12 +465,13 @@ public partial class BattleScene : Node3D
 
 		var enemyStatus = $"Enemy infantry\n{_firefight.Enemy.Hp} HP";
 		if (_firefight.EnemyIsTargetable)
-			enemyStatus += " · Click to fire";
+			enemyStatus += " · Right-click to fire";
 		else if (_firefight.PlayerHasFired && !_firefight.IsEnemyTurn)
 			enemyStatus += " · Hit";
 
 		_friendly.Refresh(_tileViews[_firefight.Friendly.Tile.Id], _firefight.Friendly.IsAlive, friendlyStatus);
 		_enemy.Refresh(_tileViews[_firefight.Enemy.Tile.Id], _firefight.Enemy.IsAlive, enemyStatus);
+		RefreshUnitCard();
 		RefreshTiles();
 		_bombardmentButton.Disabled = _bombardmentIncoming || !_firefight.CanBombard;
 		_bombardmentButton.SetPressedNoSignal(_targetingBombardment);
@@ -429,6 +485,22 @@ public partial class BattleScene : Node3D
 			: !_firefight.Friendly.IsAlive ? "Defeat"
 			: !_firefight.Enemy.IsAlive ? "Victory"
 			: "Your Turn";
+	}
+
+	private void RefreshUnitCard()
+	{
+		_unitCard.Visible = _inspection != Inspection.None;
+		if (!_unitCard.Visible)
+			return;
+
+		var (title, hp) = _inspection switch
+		{
+			Inspection.FriendlyInfantry => ("Friendly infantry", _firefight.Friendly.Hp),
+			Inspection.EnemyInfantry => ("Enemy infantry", _firefight.Enemy.Hp),
+			_ => ("Friendly base", FriendlyBaseHp)
+		};
+		_unitCardTitle.Text = title;
+		_unitCardHp.Text = $"{hp} HP";
 	}
 
 	private void RefreshTiles()

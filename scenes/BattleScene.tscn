@@ -16,6 +16,7 @@
 [ext_resource type="Script" uid="uid://dsaas735igb5y" path="res://scripts/PlanetAtmosphere.cs" id="14_atmosphere"]
 [ext_resource type="Shader" uid="uid://dnlk8ynx3r6qg" path="res://shaders/orbital_sky.gdshader" id="15_sky"]
 [ext_resource type="Shader" uid="uid://chl77g808kd2m" path="res://shaders/atmospheric_rim.gdshader" id="16_rim"]
+[ext_resource type="PackedScene" path="res://prefabs/base_building.tscn" id="17_base"]
 
 [sub_resource type="Shader" id="Shader_orbital_trail"]
 code = "shader_type spatial;
@@ -122,6 +123,7 @@ stream_0/stream = ExtResource("10_rifles")
 script = ExtResource("2_battle")
 TileScene = ExtResource("1_ltshs")
 SpaceshipScene = ExtResource("13_spaceship")
+BaseBuildingScene = ExtResource("17_base")
 OrbitalTrailMaterial = SubResource("ShaderMaterial_orbital_trail")
 OrbitalShellGlow = SubResource("ShaderMaterial_orbital_shell_glow")
 
@@ -188,6 +190,33 @@ MaximumInterval = 13.0
 one_shot = true
 
 [node name="BattleHud" type="CanvasLayer" parent="." unique_id=1650903675]
+
+[node name="UnitCard" type="PanelContainer" parent="BattleHud"]
+visible = false
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -102.0
+offset_right = 236.0
+offset_bottom = -20.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_fleet")
+
+[node name="Details" type="VBoxContainer" parent="BattleHud/UnitCard"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="BattleHud/UnitCard/Details"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="Health" type="Label" parent="BattleHud/UnitCard/Details"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.71, 0.77, 0.84, 1)
+theme_override_font_sizes/font_size = 16
 
 [node name="FleetAbilities" type="PanelContainer" parent="BattleHud"]
 anchor_left = 1.0

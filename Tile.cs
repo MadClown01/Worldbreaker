@@ -6,6 +6,9 @@ namespace Worldbreaker.UI
 {
 	public partial class Tile : Area3D
 	{
+		public const uint SurfacePickingLayer = 1;
+		public const uint EntityPickingLayer = 2;
+
 		public TileModel Data { get; private set; }
 		public Color BaseColor { get; private set; }
 

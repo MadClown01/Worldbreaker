@@ -13,4 +13,4 @@
 
 ## Scene wiring
 
-- The orbit camera distinguishes clicks from drags. On a click, the [battle scene](scripts/BattleScene.cs) raycasts during the physics update, passes the hit tile ID to the firefight model and refreshes the board and infantry after an accepted action.
+- The orbit camera distinguishes clicks from drags. The [battle scene](scripts/BattleScene.cs) raycasts during the physics update, using left-click for selection or bombardment targeting and right-click for movement or shooting orders.

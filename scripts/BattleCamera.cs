@@ -5,7 +5,7 @@ namespace Worldbreaker;
 
 public partial class BattleCamera : Camera3D
 {
-	public event Action<Vector2> SurfaceClicked;
+	public event Action<Vector2, MouseButton> SurfaceClicked;
 
 	[Export] public float OrbitSpeed { get; set; } = 1.8f;
 	[Export] public float OrbitDistance { get; set; } = 16f;
@@ -86,7 +86,7 @@ public partial class BattleCamera : Camera3D
 				_dragVelocity = Vector2.Zero;
 			GetViewport().SetInputAsHandled();
 			if (!_dragging)
-				SurfaceClicked?.Invoke(release.Position);
+				SurfaceClicked?.Invoke(release.Position, MouseButton.Left);
 			return;
 		}
 
@@ -130,6 +130,14 @@ public partial class BattleCamera : Camera3D
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } order)
+		{
+			if (!_pointerDown)
+				SurfaceClicked?.Invoke(order.Position, MouseButton.Right);
+			GetViewport().SetInputAsHandled();
+			return;
+		}
+
 		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
 		{
 			_pointerDown = true;

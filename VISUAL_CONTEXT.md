@@ -19,6 +19,7 @@ Visual direction for units, fleets and the battlefield. See [Game pillars](GAME_
 ## Current prototypes
 
 - **Infantry.** Tapered board markers use blue for the invading force and red-orange for the rebels. [Infantry presenter](scripts/InfantryPresenter.cs)
+- **Invading base.** A low bunker with a blue stripe sits on the continent's eastern coast. [Base prefab](prefabs/base_building.tscn)
 - **Orbital ships.** Overlapping steel plates enclose a low citadel and rows of brass-framed windows. Three blue drives sit aft. Amber flashes mark the guns facing the planet. [Spaceship prefab](prefabs/spaceship.tscn)
 - **Battlefield.** A thin blue glow outlines the tiled globe against distant stars. As the camera zooms in, the stars fade into a muted blue sky and haze softens distant terrain. [Battle scene](scenes/BattleScene.tscn)
 

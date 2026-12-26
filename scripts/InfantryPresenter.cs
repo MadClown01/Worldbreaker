@@ -19,6 +19,16 @@ internal sealed class InfantryPresenter
 			MaterialOverride = new StandardMaterial3D { AlbedoColor = markerColor }
 		};
 		tile.AddChild(_marker);
+		var selectionArea = new Area3D
+		{
+			Name = "SelectionArea",
+			CollisionLayer = TileView.EntityPickingLayer,
+			CollisionMask = 0,
+			Monitoring = false,
+			Monitorable = false
+		};
+		_marker.AddChild(selectionArea);
+		selectionArea.AddChild(new CollisionShape3D { Shape = _marker.Mesh.CreateConvexShape() });
 
 		_label = new Label3D
 		{
