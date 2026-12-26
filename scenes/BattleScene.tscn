@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://prefabs/base_building.tscn" id="17_base"]
 [ext_resource type="PackedScene" uid="uid://bdcplc7f86aqf" path="res://assets/infantry.glb" id="18_infantry"]
 [ext_resource type="PackedScene" path="res://prefabs/field_gun.tscn" id="19_field_gun"]
+[ext_resource type="PackedScene" path="res://prefabs/unit_badge.tscn" id="21_badge"]
 [ext_resource type="PackedScene" path="res://prefabs/medium_tank.tscn" id="20_medium_tank"]
 
 [sub_resource type="Shader" id="Shader_orbital_trail"]
@@ -124,6 +125,7 @@ stream_0/stream = ExtResource("10_rifles")
 
 [node name="BattleScene" type="Node3D" unique_id=420775610]
 script = ExtResource("2_battle")
+UnitBadgeScene = ExtResource("21_badge")
 TileScene = ExtResource("1_ltshs")
 SpaceshipScene = ExtResource("13_spaceship")
 BaseBuildingScene = ExtResource("17_base")
@@ -196,6 +198,14 @@ MaximumInterval = 13.0
 one_shot = true
 
 [node name="BattleHud" type="CanvasLayer" parent="." unique_id=1650903675]
+
+[node name="UnitBadges" type="Control" parent="BattleHud"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="TileIdentifier" type="Label" parent="BattleHud"]
 visible = false

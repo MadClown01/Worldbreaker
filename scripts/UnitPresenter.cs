@@ -7,7 +7,7 @@ internal sealed class UnitPresenter
 {
 	private const float ModelScale = 0.56f;
 	public const float RifleHeight = 1.41f * ModelScale;
-	public const float LabelHeight = 1.79f * ModelScale + 0.4f;
+	public Vector3 Anchor => _tile.ToGlobal(_tile.Data.Center);
 
 	// Rear rifles aim between the front soldiers along local +Z.
 	private static readonly Vector3[] Formation =
@@ -17,11 +17,11 @@ internal sealed class UnitPresenter
 	];
 
 	private readonly Node3D[] _soldiers = new Node3D[Formation.Length];
-	private readonly Label3D _label;
-	private Node3D _squad = new() { Name = "InfantrySquad" };
+	public UnitBadge Badge { get; }
+	private readonly Node3D _squad = new() { Name = "InfantrySquad" };
 	private TileView _tile;
 
-	public UnitPresenter(PackedScene infantry, TileView tile, bool isFriendly)
+	public UnitPresenter(PackedScene infantry, TileView tile, bool isFriendly, UnitBadge badge)
 	{
 		_tile = tile;
 		var color = isFriendly ? new Color("4c69a0") : new Color("af5d42");
@@ -46,17 +46,19 @@ internal sealed class UnitPresenter
 		var selectionArea = AddSelectionArea();
 		foreach (var offset in Formation)
 			AddHitbox(selectionArea, hitbox, offset + new Vector3(0, 0.46f, 0.06f));
-		_label = Attach(tile);
+		Badge = badge;
+		Attach(tile);
 	}
 
-	public UnitPresenter(PackedScene vehicle, TileView tile, string name, Vector3 bounds)
+	public UnitPresenter(PackedScene vehicle, TileView tile, string name, Vector3 bounds, UnitBadge badge)
 	{
 		_tile = tile;
 		_soldiers = [];
 		_squad.Name = name;
 		_squad.AddChild(vehicle.Instantiate<Node3D>());
 		AddHitbox(AddSelectionArea(), new BoxShape3D { Size = bounds }, Vector3.Up * bounds.Y / 2);
-		_label = Attach(tile);
+		Badge = badge;
+		Attach(tile);
 	}
 
 	private Area3D AddSelectionArea()
@@ -76,38 +78,16 @@ internal sealed class UnitPresenter
 	private static void AddHitbox(Area3D area, BoxShape3D shape, Vector3 position) =>
 		area.AddChild(new CollisionShape3D { Shape = shape, Position = position });
 
-	private Label3D Attach(TileView tile)
+	private void Attach(TileView tile)
 	{
 		tile.AddChild(_squad);
-
-		var label = new Label3D
-		{
-			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-			FontSize = 48,
-			PixelSize = 0.0045f
-		};
-		tile.AddChild(label);
 		_squad.Basis = new Basis(new Quaternion(Vector3.Up, tile.Data.SurfaceNormal));
 		PlaceOnTile();
-		label.Position = tile.Data.Center + tile.Data.SurfaceNormal * LabelHeight;
-		return label;
-	}
-
-	public void Refresh(bool isAlive, string label)
-	{
-		if (!isAlive)
-		{
-			RemoveUnit();
-			return;
-		}
-
-		_label.Text = label;
 	}
 
 	public void MoveTo(TileView tile, Vector3 previousCenter)
 	{
 		_squad.Reparent(tile, keepGlobalTransform: false);
-		_label.Reparent(tile, keepGlobalTransform: false);
 		_tile = tile;
 		Face(tile.Data.Center - previousCenter);
 	}
@@ -130,8 +110,6 @@ internal sealed class UnitPresenter
 			var height = SurfaceHeight(_tile.Data, _squad.Basis * offset);
 			_soldiers[i].Position = offset + Vector3.Up * height;
 		}
-		if (_label is not null)
-			_label.Position = center + normal * LabelHeight;
 	}
 
 	// Match the triangle fan used by Tile.BuildMesh, including on pentagons.
@@ -150,13 +128,9 @@ internal sealed class UnitPresenter
 		return 0f;
 	}
 
-	private void RemoveUnit()
+	public void RemoveUnit()
 	{
-		if (_squad is null)
-			return;
-
 		_squad.QueueFree();
-		_squad = null;
-		_label.QueueFree();
+		Badge.QueueFree();
 	}
 }

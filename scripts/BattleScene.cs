@@ -9,6 +9,7 @@ namespace Worldbreaker;
 
 public partial class BattleScene : Node3D
 {
+	[Export] public PackedScene UnitBadgeScene { get; set; }
 	[Export] public PackedScene TileScene { get; set; }
 	[Export] public PackedScene SpaceshipScene { get; set; }
 	[Export] public PackedScene BaseBuildingScene { get; set; }
@@ -62,6 +63,7 @@ public partial class BattleScene : Node3D
 	private readonly Dictionary<int, UnitPresenter> _units = new();
 	private Node3D _friendlyBase;
 	private Node3D _enemyBase;
+	private Control _unitBadges;
 	private Control _unitCard;
 	private Label _unitCardTitle;
 	private Label _unitCardHp;
@@ -95,6 +97,8 @@ public partial class BattleScene : Node3D
 		var startingView = deployment.Aggregate(friendlyBaseTile.SurfaceNormal, (view, tile) => view + tile.SurfaceNormal);
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
 		_camera.SurfaceClicked += QueueTileClick;
+		_camera.ProcessPriority = ProcessPriority - 1;
+		_unitBadges = GetNode<Control>("BattleHud/UnitBadges");
 		GetWindow().MouseExited += OnPointerExited;
 		GetNode<PlanetAtmosphere>("WorldEnvironment").Initialize(_camera, PlanetRadius);
 		AddPlanetCore();
@@ -166,6 +170,7 @@ public partial class BattleScene : Node3D
 
 	public override void _Process(double delta)
 	{
+		UpdateBadgePositions();
 		foreach (ref var orbit in _orbits.AsSpan())
 		{
 			orbit.Angle = Mathf.PosMod(orbit.Angle + orbit.Speed * (float)delta, Mathf.Tau);
@@ -187,14 +192,44 @@ public partial class BattleScene : Node3D
 		_orbitingShips.Visible = progress > 0f;
 	}
 
+	private UnitBadge AddBadge(int id)
+	{
+		var badge = UnitBadgeScene.Instantiate<UnitBadge>();
+		badge.Name = $"Unit_{id}";
+		_unitBadges.AddChild(badge);
+		return badge;
+	}
+
+	private void UpdateBadgePositions()
+	{
+		// Leave room for the formation above the projected tile centre.
+		float clearance = 0.75f * _unitBadges.Size.Y / _camera.Size;
+		var heading = _turnLabel.GetRect().Grow(6);
+		var towardsCamera = _camera.GlobalBasis.Z;
+		foreach (var presenter in _units.Values)
+		{
+			var badge = presenter.Badge;
+			var anchor = presenter.Anchor;
+			badge.Visible = (anchor - GlobalPosition).Dot(towardsCamera) > 0;
+			if (!badge.Visible)
+				continue;
+
+			var centre = _camera.UnprojectPosition(anchor);
+			var position = centre - new Vector2(badge.Size.X / 2, badge.Size.Y + clearance);
+			if (position.Y < 6 || heading.Intersects(new Rect2(position, badge.Size)))
+				position.Y = centre.Y + clearance;
+			badge.Position = position.Round();
+		}
+	}
+
 	private void AddSupportUnit(Firefight.UnitKind kind, Tile tile, PackedScene model, string name, Vector3 bounds)
 	{
 		var unit = _firefight.AddFriendlyUnit(kind, tile);
-		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[tile.Id], name, bounds));
+		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[tile.Id], name, bounds, AddBadge(unit.Id)));
 	}
 
 	private void AddInfantryPresenter(Firefight.Unit unit) =>
-		_units.Add(unit.Id, new UnitPresenter(InfantryScene, _tileViews[unit.Tile.Id], unit.IsFriendly));
+		_units.Add(unit.Id, new UnitPresenter(InfantryScene, _tileViews[unit.Tile.Id], unit.IsFriendly, AddBadge(unit.Id)));
 
 	private void OnProducePressed()
 	{
@@ -396,7 +431,7 @@ public partial class BattleScene : Node3D
 		int damage = _firefight.ShotDamageAt(hovered.Data.Id);
 		if (damage > 0)
 		{
-			_damagePreview.Position = hovered.Data.Center + hovered.Data.SurfaceNormal * (UnitPresenter.LabelHeight + 0.37f);
+			_damagePreview.Position = hovered.Data.Center + hovered.Data.SurfaceNormal * 1.77f;
 			_damagePreview.Text = $"{damage} damage";
 			_damagePreview.Show();
 		}
@@ -608,7 +643,7 @@ public partial class BattleScene : Node3D
 			var attacker = _firefight.ActingEnemy;
 			if (_firefight.ResolveEnemyAttack(out var target))
 				ShowShot(attacker, target);
-			Refresh(hitTile: target);
+			Refresh();
 		}));
 		turn.TweenInterval(0.45);
 		turn.TweenCallback(Callable.From(PlayEnemyTurn));
@@ -731,7 +766,7 @@ public partial class BattleScene : Node3D
 			bool landed = _firefight.TryBombard(tile.Id);
 			if (landed)
 				ShowBombardmentImpact(surface + normal * 0.50f);
-			Refresh(hitTile: landed ? tile : null);
+			Refresh();
 		}));
 	}
 
@@ -757,35 +792,26 @@ public partial class BattleScene : Node3D
 		plume.TweenCallback(Callable.From(impact.QueueFree));
 	}
 
-	private void Refresh(Tile hitTile = null)
+	private void Refresh()
 	{
 		ClearOrderPreview();
 		_targetingBombardment &= _firefight.CanBombard;
-		foreach (var unit in _firefight.FriendlyUnits)
+		foreach (var (id, presenter) in _units)
 		{
-			var status = $"{unit.Name}\n{unit.Hp} HP";
-			if (hitTile == unit.Tile)
-				status += " · Hit";
-			else if (_firefight.CanEndTurn)
+			var unit = _firefight.GetUnit(id);
+			if (!unit.IsAlive)
 			{
-				status += $" · {unit.ActionsRemaining} AP";
-				if (unit.ShotTarget is not null)
-					status += "\nShot used";
+				presenter.RemoveUnit();
+				_units.Remove(id);
+				continue;
 			}
 
-			_units[unit.Id].Refresh(unit.IsAlive, status);
+			bool showActions = unit.IsFriendly && _firefight.CanEndTurn;
+			presenter.Badge.Refresh(new UnitBadge.State(unit.Kind, unit.IsFriendly, unit.Hp,
+				showActions ? unit.ActionsRemaining : null, unit.ShotTarget is not null,
+				showActions && _firefight.HasOrders(unit), _firefight.SelectedUnit?.Id == id));
 		}
-
-		foreach (var enemy in _firefight.EnemyUnits)
-		{
-			var status = $"Enemy infantry\n{enemy.Hp} HP";
-			if (_firefight.ShotDamageAt(enemy.Tile.Id) > 0)
-				status += " · Right-click to fire";
-			else if (!_firefight.IsEnemyTurn && _firefight.FriendlyUnits.Any(unit => unit.ShotTarget == enemy.Tile))
-				status += " · Hit";
-
-			_units[enemy.Id].Refresh(enemy.IsAlive, status);
-		}
+		UpdateBadgePositions();
 		if (_friendlyBase is not null && _firefight.FriendlyBase.Hp == 0)
 		{
 			_friendlyBase.QueueFree();

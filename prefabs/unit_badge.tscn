@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/UnitBadge.cs" id="1_badge"]
+[ext_resource type="Texture2D" path="res://assets/ui/units/infantry.svg" id="2_infantry"]
+[ext_resource type="Texture2D" path="res://assets/ui/units/field_gun.svg" id="3_gun"]
+[ext_resource type="Texture2D" path="res://assets/ui/units/medium_tank.svg" id="4_tank"]
+
+[node name="UnitBadge" type="Control"]
+offset_right = 40.0
+offset_bottom = 62.0
+mouse_filter = 2
+script = ExtResource("1_badge")
+Infantry = ExtResource("2_infantry")
+FieldGun = ExtResource("3_gun")
+MediumTank = ExtResource("4_tank")

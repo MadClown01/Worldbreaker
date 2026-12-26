@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
+using Worldbreaker.Systems;
 using TileView = Worldbreaker.UI.Tile;
 using static GdUnit4.Assertions;
 
@@ -14,7 +15,42 @@ public class BattleSelectionTest
 	[TestCase("", "Enemy infantry", "10 HP")]
 	[TestCase("FriendlyBase", "Friendly base", "20 HP")]
 	[TestCase("EnemyBase", "Enemy base", "20 HP")]
-	public async Task SelectingAnotherEntityClearsFriendlyOrders(string baseName, string title, string health)
+	public async Task SelectingAnotherEntityClearsFriendlyOrders(string baseName, string title, string health) =>
+		await WithBattle(scene => CheckSelection(scene, baseName, title, health));
+
+	[TestCase]
+	public async Task WaitingAndProducingInfantryUpdateBadges() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var hud = scene.GetNode<CanvasLayer>("BattleHud");
+		var badges = hud.GetNode<Control>("UnitBadges");
+		var infantry = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Selected);
+		hud.GetNode<Button>("WaitButton").EmitSignal(BaseButton.SignalName.Pressed);
+		AssertBool(infantry.Display.Selected).IsFalse();
+		AssertBool(infantry.Display.Ready).IsTrue();
+		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn);
+		AssertBool(badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Selected) != infantry).IsTrue();
+
+		var opening = scene.GetNode<TileView>("Area3D");
+		await ClickTile(camera, opening);
+		AssertBool(infantry.Display.Selected).IsTrue();
+		// Free a passable tile beside the base for the recruit.
+		var destination = scene.GetChildren().OfType<TileView>().First(tile =>
+			opening.Data.NeighborIds.Contains(tile.Data.Id) && tile.InputRayPickable
+			&& !tile.HasNode("MediumTank") && !tile.HasNode("FieldGun") && !tile.HasNode("FriendlyBase"));
+		await ClickTile(camera, destination, MouseButton.Right);
+		AssertBool(destination.HasNode("InfantrySquad")).IsTrue();
+		var building = (Node3D)scene.FindChild("FriendlyBase", owned: false);
+		await Click(camera, building.GetNode<Node3D>("Roof").GlobalPosition);
+		var produce = hud.GetNode<Button>("UnitCard/Details/ProduceButton");
+		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
+		produce.EmitSignal(BaseButton.SignalName.Pressed);
+		AssertInt(badges.GetChildCount()).IsEqual(5);
+		var recruit = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Actions == 0);
+		AssertBool(recruit.Display.Friendly && !recruit.Display.Ready && !recruit.Display.Fired).IsTrue();
+	});
+
+	private static async Task WithBattle(Func<Node3D, Task> check)
 	{
 		// GdUnit invokes C# tests on a worker thread. Scene and viewport operations need the main thread.
 		var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -25,7 +61,7 @@ public class BattleSelectionTest
 		{
 			try
 			{
-				await CheckSelection(baseName, title, health);
+				await RunBattle(check);
 				completion.SetResult();
 			}
 			catch (Exception exception)
@@ -35,7 +71,7 @@ public class BattleSelectionTest
 		}
 	}
 
-	private static async Task CheckSelection(string baseName, string title, string health)
+	private static async Task RunBattle(Func<Node3D, Task> check)
 	{
 		var tree = (SceneTree)Engine.GetMainLoop();
 		var viewport = new SubViewport { Size = new Vector2I(1280, 720), OwnWorld3D = true };
@@ -44,7 +80,9 @@ public class BattleSelectionTest
 		{
 			var scene = GD.Load<PackedScene>("res://scenes/BattleScene.tscn").Instantiate<Node3D>();
 			viewport.AddChild(scene);
-			await CheckSelection(scene, baseName, title, health);
+			scene.GetNode<AudioStreamPlayer>("ArtilleryAmbience").Stop();
+			await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+			await check(scene);
 		}
 		finally
 		{
@@ -54,7 +92,6 @@ public class BattleSelectionTest
 
 	private static async Task CheckSelection(Node3D scene, string baseName, string title, string health)
 	{
-		scene.GetNode<AudioStreamPlayer>("ArtilleryAmbience").Stop();
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
 		camera.Size = 9;
 		var startingView = camera.GlobalPosition - scene.GlobalPosition;
@@ -68,6 +105,14 @@ public class BattleSelectionTest
 		var card = scene.GetNode<Control>("BattleHud/UnitCard");
 		var tree = scene.GetTree();
 		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+
+		var badges = scene.GetNode<Control>("BattleHud/UnitBadges").GetChildren().OfType<UnitBadge>().ToArray();
+		AssertInt(badges.Length).IsEqual(4);
+		var infantry = badges.Single(b => b.Display.Friendly && b.Display.Kind == Firefight.UnitKind.Infantry);
+		AssertBool(infantry.Display.Selected && infantry.Display.Ready).IsTrue();
+		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn);
+		AssertBool(badges.Single(b => !b.Display.Friendly).Display.Actions.HasValue).IsFalse();
+		AssertInt(badges.Select(b => b.Display.Kind).Distinct().Count()).IsEqual(3);
 
 		await ClickTile(camera, friendly);
 		var destination = scene.GetChildren().OfType<TileView>()
@@ -89,6 +134,7 @@ public class BattleSelectionTest
 			await ClickTile(camera, enemy);
 		}
 
+		AssertBool(badges.Any(b => b.Display.Selected)).IsFalse();
 		AssertBool(card.Visible).IsTrue();
 		AssertString(card.GetNode<Label>("Details/Title").Text).IsEqual(title);
 		AssertString(card.GetNode<Label>("Details/Health").Text).IsEqual(health);
@@ -100,6 +146,13 @@ public class BattleSelectionTest
 		AssertBool(friendly.HasNode("InfantrySquad")).IsTrue();
 		await ClickTile(camera, friendly);
 		AssertBool(destination.InputRayPickable).IsTrue();
+		AssertBool(infantry.Display.Selected).IsTrue();
+		var initialPosition = infantry.Position;
+		await ClickTile(camera, destination, MouseButton.Right);
+		AssertBool(destination.HasNode("InfantrySquad")).IsTrue();
+		AssertBool(infantry.Position != initialPosition).IsTrue();
+		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn - 1);
+		AssertBool(infantry.Display.Fired).IsFalse();
 	}
 
 	private static Task ClickTile(BattleCamera camera, TileView tile, MouseButton button = MouseButton.Left) =>

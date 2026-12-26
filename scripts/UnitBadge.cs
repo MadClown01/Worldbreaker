@@ -1,0 +1,75 @@
+using Godot;
+using Worldbreaker.Systems;
+
+namespace Worldbreaker;
+
+public partial class UnitBadge : Control
+{
+	[Export] public Texture2D Infantry { get; set; }
+	[Export] public Texture2D FieldGun { get; set; }
+	[Export] public Texture2D MediumTank { get; set; }
+
+	private static readonly Color Ink = new("11171e");
+	private static readonly Color Blue = new("4c69a0");
+	private static readonly Color Rust = new("af5d42");
+	private static readonly Color Ivory = new("fff5df");
+	private static readonly Vector2[] FriendlyFrame =
+		[new(6, 0), new(34, 0), new(40, 6), new(40, 34), new(34, 40), new(6, 40), new(0, 34), new(0, 6)];
+	private static readonly Vector2[] EnemyFrame =
+		[new(0, 8), new(20, -4), new(40, 8), new(40, 34), new(34, 40), new(6, 40), new(0, 34)];
+
+	internal readonly record struct State(Firefight.UnitKind Kind, bool Friendly, int Hp,
+		int? Actions, bool Fired, bool Ready, bool Selected);
+
+	internal State Display { get; private set; }
+
+	internal void Refresh(State state)
+	{
+		if (Display == state)
+			return;
+		Display = state;
+		QueueRedraw();
+	}
+
+	public override void _Draw()
+	{
+		var frame = Display.Friendly ? FriendlyFrame : EnemyFrame;
+		var faction = Display.Friendly ? Blue : Rust;
+		bool subdued = Display.Friendly && !Display.Ready;
+		DrawColoredPolygon(frame, subdued ? faction.Darkened(0.35f) : faction);
+		var outline = new Vector2[frame.Length + 1];
+		frame.CopyTo(outline, 0);
+		outline[^1] = frame[0];
+		if (Display.Selected)
+			DrawPolyline(outline, Colors.White, 7, true);
+		DrawPolyline(outline, Ink, 3, true);
+
+		var icon = Display.Kind switch
+		{
+			Firefight.UnitKind.FieldGun => FieldGun,
+			Firefight.UnitKind.MediumTank => MediumTank,
+			_ => Infantry
+		};
+		DrawTextureRect(icon, new Rect2(4, 4, 32, 32), false, subdued ? Colors.LightGray : Colors.White);
+
+		DrawRect(new Rect2(0, 43, 40, 7), Ink);
+		DrawRect(new Rect2(2, 45, 36f * Display.Hp / Firefight.UnitMaxHp, 3), new Color("93e1ac"));
+		if (Display.Actions is null)
+			return;
+
+		for (int i = 0; i < Firefight.ActionsPerTurn; i++)
+		{
+			float x = 20 + (i - (Firefight.ActionsPerTurn - 1) / 2f) * 12;
+			DrawColoredPolygon([new(x, 50), new(x + 6, 56), new(x, 62), new(x - 6, 56)], Ink);
+			DrawColoredPolygon([new(x, 52), new(x + 4, 56), new(x, 60), new(x - 4, 56)],
+				i < Display.Actions ? Ivory : new Color("48525f"));
+		}
+		if (Display.Fired)
+		{
+			// A crossed-out cartridge distinguishes firing from spending both AP on movement.
+			DrawRect(new Rect2(32, 50, 12, 12), Ink);
+			DrawRect(new Rect2(36, 52, 4, 7), Ivory);
+			DrawLine(new Vector2(33, 61), new Vector2(43, 51), new Color("ff8059"), 2, true);
+		}
+	}
+}

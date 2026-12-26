@@ -10,7 +10,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public const int BombardmentDamage = 7;
 
 	private const int ShotDamage = 3;
-	private const int ActionsPerTurn = 2;
+	public const int UnitMaxHp = 10;
+	public const int ActionsPerTurn = 2;
 
 	private enum Phase { Player, EnemyMoving, EnemyAiming, EnemyRecovering }
 	private Phase _phase = Phase.Player;
@@ -397,7 +398,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	public enum UnitKind { Infantry, FieldGun, MediumTank }
 
-	public sealed record Unit(Tile Tile, bool IsFriendly, int Hp = 10, UnitKind Kind = UnitKind.Infantry, int Id = 0)
+	public sealed record Unit(Tile Tile, bool IsFriendly, int Hp = UnitMaxHp, UnitKind Kind = UnitKind.Infantry, int Id = 0)
 	{
 		public int ActionsRemaining { get; init; } = ActionsPerTurn;
 		public Tile ShotTarget { get; init; }

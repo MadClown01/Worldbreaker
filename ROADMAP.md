@@ -1,0 +1,45 @@
+# Unit identification roadmap
+
+Replace floating unit text with tactical badges. At normal zoom, players should be able to pick out unit types, sides, wounded units and units with legal orders in a crowded line without reading names. Keep combat, turn order and camera controls unchanged.
+
+## 1. Prototype the starting formation
+
+- [x] Draw three original off-white SVG silhouettes in `assets/ui/units/` on a common 32 × 32 grid. Use a helmet for infantry, a spoked wheel with an elevated barrel for the field gun and a low tracked hull with a turret for the medium tank. Check that the gun and tank remain distinct at 20 px.
+- [x] Build `prefabs/unit_badge.tscn` with a C# `UnitBadge` control. Start with a 40 px square face, dark outline, chamfered corners, a thin HP bar below and two friendly AP diamonds. Reserve an outer white outline for selection.
+- [x] Use the same symbol on both sides. Match the infantry colours in [UnitPresenter](scripts/UnitPresenter.cs) with steel blue (#4c69a0) for friendly units and burnt orange (#af5d42) for enemies. Give enemies a pointed top so side remains readable in greyscale.
+- [x] Preview the three starting units and enemy infantry at normal zoom. Check contrast over bright and dark terrain and leave model silhouettes and facing visible. Settle the icon shapes before producing larger artwork.
+
+## 2. Replace the labels with live badges
+
+- [x] Add a full-viewport `UnitBadges` control beneath the existing panels in [BattleHud](scenes/BattleScene.tscn). Keep one badge per live unit ID, including reinforcements. Remove it on death and clear stale hover or inspection references.
+- [x] Have [UnitPresenter](scripts/UnitPresenter.cs) expose the current tile's world-space anchor. Keep model placement, facing and hitboxes intact. Project the anchor with `Camera3D.UnprojectPosition` after camera movement each frame and place the badge above the model, falling back below it near the turn heading or top edge.
+- [x] Replace both status-string loops in [BattleScene.Refresh](scripts/BattleScene.cs) with one structured view state derived from [Firefight.Unit](scripts/systems/Firefight.cs). Use kind and side independently. Expose the existing HP and AP limits from the model so bars, diamonds and text share one source.
+- [x] Fill the HP bar proportionally. During player orders, illuminate one diamond per remaining friendly AP. Subdue units without legal orders using `HasOrders`, preserving side and icon contrast. Keep Wait distinct from spending AP. Show a spent-round mark only when `ShotTarget` records a shot.
+- [x] Follow manual selection and automatic cycling with the white outline and existing tile highlight. Clear the active outline on inspection of an enemy or base, Escape and death. Remove the old unit `Label3D` and decouple damage preview positioning from `UnitPresenter.LabelHeight`.
+
+**First playable check** — Move one tile, fire, wait with another unit, manually reselect it, produce infantry and advance the turn. Verify AP, shot use, selection and readiness at every step.
+
+## 3. Make badges work around the globe
+
+- [ ] Use [BattleCamera.Size](scripts/BattleCamera.cs) for the orthographic zoom bands. Start with full badges below 9, compact 24 px faction icons from 9 to below 14 and minimal faction markers at 14–15. Preserve selection at every zoom. Tune against projected tile spacing.
+- [ ] Cull offscreen and far-side units before drawing or hit testing. Test visibility at the tile surface so raised icons cannot peek through the planet. Check both poles, the horizon, pentagons, camera coast and impact shake.
+- [ ] When markers overlap, prefer the selected unit, then the nearer visible tile, then stable unit ID. Compact before hiding lower-priority markers. Keep hidden markers out of picking and restore them as space opens up.
+
+## 4. Connect input and combat feedback
+
+- [ ] Set badge visuals and tooltips to ignore GUI mouse events. Resolve visible badge rectangles in draw order, topmost first, for both hover and click. Pass the owning tile through the existing selection and order handlers before falling back to world raycasts.
+- [ ] Preserve HUD priority, drag detection and surface-only orbital targeting. Left-click selects or inspects. Right-click uses the existing order checks. Verify that dragging from a badge never issues an order.
+- [ ] Retain valid-target tile highlights. On a legal target, show a reticle and the existing damage preview. Keep previews clear of badges and tooltips. Clear them when the pointer leaves or orders change.
+- [ ] Show a brief flash and floating HP loss at impact. Use actual HP lost for incoming fire, outgoing fire and bombardment. Keep lethal feedback alive independently of the removed badge. Verify one effect per hit, including overkill.
+
+## 5. Add details on demand
+
+- [ ] Hovering either the model or badge shows type, side, current and maximum HP, range in tiles, friendly AP and weapon status. Distinguish fired from out of AP. Keep the existing tile number visible, clamp the tooltip to the viewport and hide it during drags.
+- [ ] Extend `BattleHud/UnitCard` with a larger unit illustration, the same details and available orders or inspection-only status. Preserve `Details/Title`, `Details/Health`, base inspection and `Details/ProduceButton`. Keep enemy information consistent with what the battle already reveals.
+- [ ] Check that an inspected unit can differ from the unit accepting orders. Refresh the card after movement, attacks, cycling and turn changes. Close it when the inspected unit dies.
+
+## 6. Verify and document
+
+- [ ] Run `dotnet build` and GdUnit4. Add badge-state cases for all three kinds, opposing infantry, partial HP, Wait, zero AP without firing, firing and turn reset. Extend [BattleSelectionTest](tests/BattleSelectionTest.cs) for badge clicks, inspection, HUD priority, bombardment and removal. Retain the existing base and combat tests.
+- [ ] In Godot, compare a crowded line at close, normal, far and maximum zoom. Check side recognition in greyscale and verify that no hidden marker intercepts input. At normal zoom, identify wounded units and units with orders before opening a tooltip.
+- [ ] Record the full-turn result in the existing [backlog](BACKLOG.md) check. Update [architecture](ARCHITECTURE.md) for badge ownership and picking. Keep [game design](GAME_DESIGN.md) limited to what players can see and when. Retire this checklist once verified.
