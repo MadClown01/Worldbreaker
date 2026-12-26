@@ -16,7 +16,7 @@ Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-propor
 - **Proportions.** Slightly exaggerate helmets, goggles, hands and boots to keep the figures readable at gameplay zoom.
 - **Equipment.** Give each soldier a round-lensed gas mask, ribbed breathing tubes, ribcage armour and a compact military backpack.
 - **Materials.** Use restrained painted edge highlights to distinguish black wool, dark leather and weathered gunmetal.
-- **Faction cues.** Both sides wear the same kit. Use helmet stripes, shoulder plates and squad base rims to identify factions, taking cues from *Company of Heroes*. Use blue for invaders and provisionally use red-orange for rebels.
+- **Faction cues.** Both sides wear the same kit. Use helmet stripes and shoulder plates to identify factions, taking cues from *Company of Heroes*. Use blue for invaders and provisionally use red-orange for rebels.
 
 ### Orbital fleet
 
@@ -27,7 +27,7 @@ Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-propor
 
 ## Current prototypes
 
-- **Infantry.** Tapered board markers use blue for the invading force and red-orange for the rebels. [Infantry presenter](scripts/InfantryPresenter.cs)
+- **Infantry.** Three soldiers stand in front and two behind. The squad keeps its heading as it moves over the globe. [Rifleman model](assets/infantry.glb) · [Infantry presenter](scripts/InfantryPresenter.cs)
 - **Invading base.** A low bunker with a blue stripe sits on the continent's eastern coast. [Base prefab](prefabs/base_building.tscn)
 - **Orbital ships.** Overlapping steel plates enclose a low citadel and rows of brass-framed windows. Three blue drives sit aft. Amber flashes mark the guns facing the planet. [Spaceship prefab](prefabs/spaceship.tscn)
 - **Battlefield.** A thin blue glow outlines the tiled globe against distant stars. As the camera zooms in, the stars fade into a muted blue sky and haze softens distant terrain. [Battle scene](scenes/BattleScene.tscn)

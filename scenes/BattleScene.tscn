@@ -17,6 +17,7 @@
 [ext_resource type="Shader" uid="uid://dnlk8ynx3r6qg" path="res://shaders/orbital_sky.gdshader" id="15_sky"]
 [ext_resource type="Shader" uid="uid://chl77g808kd2m" path="res://shaders/atmospheric_rim.gdshader" id="16_rim"]
 [ext_resource type="PackedScene" path="res://prefabs/base_building.tscn" id="17_base"]
+[ext_resource type="PackedScene" uid="uid://bdcplc7f86aqf" path="res://assets/infantry.glb" id="18_infantry"]
 
 [sub_resource type="Shader" id="Shader_orbital_trail"]
 code = "shader_type spatial;
@@ -124,6 +125,7 @@ script = ExtResource("2_battle")
 TileScene = ExtResource("1_ltshs")
 SpaceshipScene = ExtResource("13_spaceship")
 BaseBuildingScene = ExtResource("17_base")
+InfantryScene = ExtResource("18_infantry")
 OrbitalTrailMaterial = SubResource("ShaderMaterial_orbital_trail")
 OrbitalShellGlow = SubResource("ShaderMaterial_orbital_shell_glow")
 

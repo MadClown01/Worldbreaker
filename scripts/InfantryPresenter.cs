@@ -5,20 +5,43 @@ namespace Worldbreaker;
 
 internal sealed class InfantryPresenter
 {
+	private const float ModelScale = 0.56f;
+	public const float RifleHeight = 1.41f * ModelScale;
+	public const float LabelHeight = 1.79f * ModelScale + 0.4f;
+
+	// Rear rifles aim between the front soldiers along local +Z.
+	private static readonly Vector3[] Formation =
+	[
+		new(-0.61f, 0, 0.24f), new(0, 0, 0.24f), new(0.61f, 0, 0.24f),
+		new(-0.36f, 0, -0.37f), new(0.25f, 0, -0.37f)
+	];
+
+	private readonly Node3D[] _soldiers = new Node3D[Formation.Length];
 	private readonly Label3D _label;
-	private MeshInstance3D _marker;
+	private Node3D _squad = new() { Name = "InfantrySquad" };
 	private TileView _tile;
 
-	public InfantryPresenter(TileView tile, bool isFriendly)
+	public InfantryPresenter(PackedScene infantry, TileView tile, bool isFriendly)
 	{
 		_tile = tile;
-		var markerColor = isFriendly ? new Color(0.35f, 0.75f, 1f) : new Color(1f, 0.34f, 0.24f);
-		_marker = new MeshInstance3D
+		var color = isFriendly ? new Color("4c69a0") : new Color("af5d42");
+		StandardMaterial3D faction = null;
+		for (int i = 0; i < Formation.Length; i++)
 		{
-			Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.31f, Height = 0.32f },
-			MaterialOverride = new StandardMaterial3D { AlbedoColor = markerColor }
-		};
-		tile.AddChild(_marker);
+			var soldier = infantry.Instantiate<Node3D>();
+			soldier.Name = $"Soldier{i + 1}";
+			soldier.Scale = Vector3.One * ModelScale;
+			_soldiers[i] = soldier;
+			var rifleman = soldier.GetNode<MeshInstance3D>("Rifleman");
+			if (faction is null)
+			{
+				faction = (StandardMaterial3D)rifleman.GetActiveMaterial(1).Duplicate();
+				faction.AlbedoColor = color;
+			}
+			rifleman.SetSurfaceOverrideMaterial(1, faction);
+			_squad.AddChild(soldier);
+		}
+
 		var selectionArea = new Area3D
 		{
 			Name = "SelectionArea",
@@ -27,8 +50,17 @@ internal sealed class InfantryPresenter
 			Monitoring = false,
 			Monitorable = false
 		};
-		_marker.AddChild(selectionArea);
-		selectionArea.AddChild(new CollisionShape3D { Shape = _marker.Mesh.CreateConvexShape() });
+		_squad.AddChild(selectionArea);
+		var hitbox = new BoxShape3D { Size = new Vector3(0.57f, 1.07f, 0.58f) };
+		foreach (var offset in Formation)
+		{
+			selectionArea.AddChild(new CollisionShape3D
+			{
+				Shape = hitbox,
+				Position = offset + new Vector3(0, 0.46f, 0.06f)
+			});
+		}
+		tile.AddChild(_squad);
 
 		_label = new Label3D
 		{
@@ -50,7 +82,7 @@ internal sealed class InfantryPresenter
 
 		if (_tile != tile)
 		{
-			_marker.Reparent(tile, keepGlobalTransform: false);
+			_squad.Reparent(tile, keepGlobalTransform: false);
 			_label.Reparent(tile, keepGlobalTransform: false);
 			_tile = tile;
 			PlaceOnTile(tile);
@@ -63,18 +95,42 @@ internal sealed class InfantryPresenter
 	{
 		var normal = tile.Data.SurfaceNormal;
 		var center = tile.Data.Center;
-		_marker.Basis = new Basis(new Quaternion(Vector3.Up, normal));
-		_marker.Position = center + normal * 0.16f;
-		_label.Position = center + normal * 0.76f;
+		// Carry the existing heading over the globe by aligning only the squad's up axis.
+		var tilt = new Quaternion(_squad.Basis.Y.Normalized(), normal);
+		_squad.Basis = (new Basis(tilt) * _squad.Basis).Orthonormalized();
+		_squad.Position = center;
+		for (int i = 0; i < _soldiers.Length; i++)
+		{
+			var offset = Formation[i];
+			var height = SurfaceHeight(tile.Data, _squad.Basis * offset);
+			_soldiers[i].Position = offset + Vector3.Up * height;
+		}
+		_label.Position = center + normal * LabelHeight;
+	}
+
+	// Match the triangle fan used by Tile.BuildMesh, including on pentagons.
+	private static float SurfaceHeight(Systems.Tile tile, Vector3 offset)
+	{
+		var normal = tile.SurfaceNormal;
+		var corners = tile.Vertices;
+		for (int i = 0; i < corners.Count; i++)
+		{
+			var a = corners[i] - tile.Center;
+			var b = corners[(i + 1) % corners.Count] - tile.Center;
+			var hit = Geometry3D.RayIntersectsTriangle(offset + normal, -normal, Vector3.Zero, a, b);
+			if (hit.VariantType == Variant.Type.Vector3)
+				return hit.AsVector3().Dot(normal);
+		}
+		return 0f;
 	}
 
 	private void RemoveUnit()
 	{
-		if (_marker is null)
+		if (_squad is null)
 			return;
 
-		_marker.QueueFree();
-		_marker = null;
+		_squad.QueueFree();
+		_squad = null;
 		_label.QueueFree();
 	}
 }

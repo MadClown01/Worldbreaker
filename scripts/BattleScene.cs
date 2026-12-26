@@ -12,6 +12,7 @@ public partial class BattleScene : Node3D
 	[Export] public PackedScene TileScene { get; set; }
 	[Export] public PackedScene SpaceshipScene { get; set; }
 	[Export] public PackedScene BaseBuildingScene { get; set; }
+	[Export] public PackedScene InfantryScene { get; set; }
 	[Export] public Material OrbitalTrailMaterial { get; set; }
 	[Export] public Material OrbitalShellGlow { get; set; }
 
@@ -93,8 +94,8 @@ public partial class BattleScene : Node3D
 			view.Setup(tile);
 			_tileViews.Add(tile.Id, view);
 		}
-		_friendly = new InfantryPresenter(_tileViews[friendlyTile.Id], _firefight.Friendly.IsFriendly);
-		_enemy = new InfantryPresenter(_tileViews[enemyTile.Id], _firefight.Enemy.IsFriendly);
+		_friendly = new InfantryPresenter(InfantryScene, _tileViews[friendlyTile.Id], _firefight.Friendly.IsFriendly);
+		_enemy = new InfantryPresenter(InfantryScene, _tileViews[enemyTile.Id], _firefight.Enemy.IsFriendly);
 		AddFriendlyBase(tiles, startingView, friendlyTile, enemyTile);
 		AddOrderPreview();
 
@@ -318,7 +319,7 @@ public partial class BattleScene : Node3D
 		_previewTileId = hovered.Data.Id;
 		if (_previewTileId == _firefight.Enemy.Tile.Id)
 		{
-			_damagePreview.Position = hovered.Data.Center + hovered.Data.SurfaceNormal * 1.13f;
+			_damagePreview.Position = hovered.Data.Center + hovered.Data.SurfaceNormal * (InfantryPresenter.LabelHeight + 0.37f);
 			_damagePreview.Text = $"{_firefight.ExpectedShotDamage} damage";
 			_damagePreview.Show();
 		}
@@ -465,8 +466,8 @@ public partial class BattleScene : Node3D
 	{
 		_shotAudio.Play();
 
-		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * 0.25f;
-		var end = defender.Tile.Center + defender.Tile.SurfaceNormal * 0.25f;
+		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * InfantryPresenter.RifleHeight;
+		var end = defender.Tile.Center + defender.Tile.SurfaceNormal * InfantryPresenter.RifleHeight;
 		var tracer = new MeshInstance3D
 		{
 			Position = (start + end) / 2f,
@@ -614,8 +615,10 @@ public partial class BattleScene : Node3D
 		else if (_firefight.PlayerHasFired && !_firefight.IsEnemyTurn)
 			enemyStatus += " · Hit";
 
-		_friendly.Refresh(_tileViews[_firefight.Friendly.Tile.Id], _firefight.Friendly.IsAlive, friendlyStatus);
-		_enemy.Refresh(_tileViews[_firefight.Enemy.Tile.Id], _firefight.Enemy.IsAlive, enemyStatus);
+		var friendly = _firefight.Friendly;
+		var enemy = _firefight.Enemy;
+		_friendly.Refresh(_tileViews[friendly.Tile.Id], friendly.IsAlive, friendlyStatus);
+		_enemy.Refresh(_tileViews[enemy.Tile.Id], enemy.IsAlive, enemyStatus);
 		RefreshUnitCard();
 		RefreshTiles();
 		_bombardmentButton.Disabled = _bombardmentIncoming || !_firefight.CanBombard;
