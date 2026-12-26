@@ -10,14 +10,14 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
 - Hovering over any tile shows its number. Hexagons and pentagons share one sequence starting at 0, assigned in planet generation order.
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.
-- Left-click friendly infantry to select it. Right-click a highlighted destination to move or a valid enemy target to fire. The player can tell that the shot hit by seeing the enemy lose HP.
-- The player sees reachable empty tiles and remaining action points. A unit can move up to two tiles or fire after moving at most one tile. Firing ends the unit's turn.
-- With friendly infantry selected, hovering over a reachable tile previews its movement path. Hovering over a valid enemy target previews the HP the shot would remove.
+- The player starts with infantry, a field gun and a medium tank. Left-click a friendly unit to select it. Right-click a highlighted destination to move or a valid target to fire.
+- The player sees reachable empty tiles and the shared action points. The force can move up to two tiles total, or fire after moving at most one tile. Firing spends the remaining action points.
+- The player can fire at opposing units and bases up to one tile away with infantry, two with the medium tank, and three with the field gun. Hovering over a reachable tile previews its movement path. Hovering over a valid target previews the damage.
 - Oceans, mountains and both bases block infantry movement. Reachable highlights show paths around them.
-- Players can see whose turn it is and whether their infantry has used its shot. Infantry can fire at adjacent opposing infantry or bases for 3 damage. The enemy fires once per turn, prioritising adjacent infantry over the base.
+- Players can see whose turn it is and whether their infantry has used its shot. Shots deal 3 damage. The enemy fires once per turn, prioritising adjacent units over the base.
 - Orbital Bombardment targets one tile per player turn and deals 7 damage to infantry and bases on that tile. Players can see whether the ability is ready, targeting, or used.
 - Press 1 to select or cancel Orbital Bombardment. Press 0 to enable unlimited fleet ability uses for the current battle.
-- The enemy base is on tile 30. Left-clicking infantry or either base shows its name and current HP. Selecting enemy infantry or either base clears any active infantry orders. Escape clears the selection. Infantry that reach zero HP are removed from the board.
+- The enemy base is on tile 30. Left-clicking a unit or either base shows its name and current HP. Selecting enemy infantry or either base clears any active orders. Escape clears the selection. Units that reach zero HP are removed from the board.
 - Destroying the enemy base wins the battle. Losing the friendly base ends it in defeat. Each base starts with 20 HP. The turn indicator shows the result when a base reaches zero HP.
 
 ## Later gameplay

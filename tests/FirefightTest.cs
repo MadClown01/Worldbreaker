@@ -380,6 +380,29 @@ public class FirefightTest
 		AssertBool(fight.TryBombard(target)).IsFalse();
 	}
 
+	[TestCase(Firefight.UnitKind.FieldGun, 3)]
+	[TestCase(Firefight.UnitKind.MediumTank, 2)]
+	public void SupportUnitCanShootAtItsRangeLimit(Firefight.UnitKind kind, int range)
+	{
+		var infantry = new Tile { Id = 0 };
+		var support = new Tile { Id = 2, NeighborIds = { 3, 0 } };
+		var intermediate = new Tile { Id = 3, Terrain = TerrainType.Mountain, NeighborIds = { 4 } };
+		var second = new Tile { Id = 4, NeighborIds = { 5 } };
+		var target = new Tile { Id = range == 3 ? 5 : 4 };
+		var fight = range == 3
+			? CreateFight(infantry, target, support, intermediate, second)
+			: CreateFight(infantry, target, support, intermediate);
+		fight.AddFriendlyUnit(kind, support);
+		target.NeighborIds.Add(30);
+		AssertBool(fight.ClickTile(support.Id)).IsTrue();
+		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
+		AssertInt(fight.ShotDamageAt(30)).IsEqual(0);
+		AssertInt(fight.ShotDamageAt(target.Id)).IsEqual(3);
+		AssertBool(fight.ClickTile(target.Id)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(7);
+		AssertInt(fight.ActionsRemaining).IsEqual(0);
+	}
+
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles)
 	{
 		var friendlyBase = new Tile { Id = 91 };

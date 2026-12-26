@@ -3,7 +3,7 @@ using TileView = Worldbreaker.UI.Tile;
 
 namespace Worldbreaker;
 
-internal sealed class InfantryPresenter
+internal sealed class UnitPresenter
 {
 	private const float ModelScale = 0.56f;
 	public const float RifleHeight = 1.41f * ModelScale;
@@ -21,7 +21,7 @@ internal sealed class InfantryPresenter
 	private Node3D _squad = new() { Name = "InfantrySquad" };
 	private TileView _tile;
 
-	public InfantryPresenter(PackedScene infantry, TileView tile, bool isFriendly)
+	public UnitPresenter(PackedScene infantry, TileView tile, bool isFriendly)
 	{
 		_tile = tile;
 		var color = isFriendly ? new Color("4c69a0") : new Color("af5d42");
@@ -42,6 +42,25 @@ internal sealed class InfantryPresenter
 			_squad.AddChild(soldier);
 		}
 
+		var hitbox = new BoxShape3D { Size = new Vector3(0.57f, 1.07f, 0.58f) };
+		var selectionArea = AddSelectionArea();
+		foreach (var offset in Formation)
+			AddHitbox(selectionArea, hitbox, offset + new Vector3(0, 0.46f, 0.06f));
+		_label = Attach(tile);
+	}
+
+	public UnitPresenter(PackedScene vehicle, TileView tile, string name, Vector3 bounds)
+	{
+		_tile = tile;
+		_soldiers = [];
+		_squad.Name = name;
+		_squad.AddChild(vehicle.Instantiate<Node3D>());
+		AddHitbox(AddSelectionArea(), new BoxShape3D { Size = bounds }, Vector3.Up * bounds.Y / 2);
+		_label = Attach(tile);
+	}
+
+	private Area3D AddSelectionArea()
+	{
 		var selectionArea = new Area3D
 		{
 			Name = "SelectionArea",
@@ -51,26 +70,27 @@ internal sealed class InfantryPresenter
 			Monitorable = false
 		};
 		_squad.AddChild(selectionArea);
-		var hitbox = new BoxShape3D { Size = new Vector3(0.57f, 1.07f, 0.58f) };
-		foreach (var offset in Formation)
-		{
-			selectionArea.AddChild(new CollisionShape3D
-			{
-				Shape = hitbox,
-				Position = offset + new Vector3(0, 0.46f, 0.06f)
-			});
-		}
+		return selectionArea;
+	}
+
+	private static void AddHitbox(Area3D area, BoxShape3D shape, Vector3 position) =>
+		area.AddChild(new CollisionShape3D { Shape = shape, Position = position });
+
+	private Label3D Attach(TileView tile)
+	{
 		tile.AddChild(_squad);
 
-		_label = new Label3D
+		var label = new Label3D
 		{
 			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
 			FontSize = 48,
 			PixelSize = 0.0045f
 		};
-		tile.AddChild(_label);
+		tile.AddChild(label);
 		_squad.Basis = new Basis(new Quaternion(Vector3.Up, tile.Data.SurfaceNormal));
 		PlaceOnTile();
+		label.Position = tile.Data.Center + tile.Data.SurfaceNormal * LabelHeight;
+		return label;
 	}
 
 	public void Refresh(bool isAlive, string label)
@@ -110,7 +130,8 @@ internal sealed class InfantryPresenter
 			var height = SurfaceHeight(_tile.Data, _squad.Basis * offset);
 			_soldiers[i].Position = offset + Vector3.Up * height;
 		}
-		_label.Position = center + normal * LabelHeight;
+		if (_label is not null)
+			_label.Position = center + normal * LabelHeight;
 	}
 
 	// Match the triangle fan used by Tile.BuildMesh, including on pentagons.
