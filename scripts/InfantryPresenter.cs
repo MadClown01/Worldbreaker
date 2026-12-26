@@ -69,10 +69,11 @@ internal sealed class InfantryPresenter
 			PixelSize = 0.0045f
 		};
 		tile.AddChild(_label);
-		PlaceOnTile(tile);
+		_squad.Basis = new Basis(new Quaternion(Vector3.Up, tile.Data.SurfaceNormal));
+		PlaceOnTile();
 	}
 
-	public void Refresh(TileView tile, bool isAlive, string label)
+	public void Refresh(bool isAlive, string label)
 	{
 		if (!isAlive)
 		{
@@ -80,29 +81,33 @@ internal sealed class InfantryPresenter
 			return;
 		}
 
-		if (_tile != tile)
-		{
-			_squad.Reparent(tile, keepGlobalTransform: false);
-			_label.Reparent(tile, keepGlobalTransform: false);
-			_tile = tile;
-			PlaceOnTile(tile);
-		}
-
 		_label.Text = label;
 	}
 
-	private void PlaceOnTile(TileView tile)
+	public void MoveTo(TileView tile, Vector3 previousCenter)
 	{
-		var normal = tile.Data.SurfaceNormal;
-		var center = tile.Data.Center;
-		// Carry the existing heading over the globe by aligning only the squad's up axis.
-		var tilt = new Quaternion(_squad.Basis.Y.Normalized(), normal);
-		_squad.Basis = (new Basis(tilt) * _squad.Basis).Orthonormalized();
+		_squad.Reparent(tile, keepGlobalTransform: false);
+		_label.Reparent(tile, keepGlobalTransform: false);
+		_tile = tile;
+		Face(tile.Data.Center - previousCenter);
+	}
+
+	public void Face(Vector3 direction)
+	{
+		var normal = _tile.Data.SurfaceNormal;
+		_squad.Basis = Basis.LookingAt(direction.Slide(normal), normal, useModelFront: true);
+		PlaceOnTile();
+	}
+
+	private void PlaceOnTile()
+	{
+		var normal = _tile.Data.SurfaceNormal;
+		var center = _tile.Data.Center;
 		_squad.Position = center;
 		for (int i = 0; i < _soldiers.Length; i++)
 		{
 			var offset = Formation[i];
-			var height = SurfaceHeight(tile.Data, _squad.Basis * offset);
+			var height = SurfaceHeight(_tile.Data, _squad.Basis * offset);
 			_soldiers[i].Position = offset + Vector3.Up * height;
 		}
 		_label.Position = center + normal * LabelHeight;

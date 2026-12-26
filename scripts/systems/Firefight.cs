@@ -32,8 +32,11 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	public void DeselectFriendly() => FriendlySelected = false;
 
-	public bool ClickTile(int tileId)
+	public bool ClickTile(int tileId) => ClickTile(tileId, out _);
+
+	public bool ClickTile(int tileId, out Tile arrivalFrom)
 	{
+		arrivalFrom = null;
 		if (!CanSelectFriendly)
 			return false;
 
@@ -49,6 +52,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (!FindMovementRoutes().TryGetValue(tileId, out var route))
 			return false;
 
+		arrivalFrom = board[route.Previous];
 		Friendly = Friendly with { Tile = board[tileId] };
 		SpendActions(route.Cost);
 		return true;

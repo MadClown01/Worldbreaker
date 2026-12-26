@@ -425,10 +425,12 @@ public partial class BattleScene : Node3D
 	{
 		int tileId = tile.Data.Id;
 		if (hitBase || _targetingBombardment || _bombardmentIncoming || !tile.InputRayPickable
-			|| tileId == _firefight.Friendly.Tile.Id || !_firefight.ClickTile(tileId))
+			|| tileId == _firefight.Friendly.Tile.Id || !_firefight.ClickTile(tileId, out var arrivalFrom))
 			return;
 
-		if (tileId == _firefight.Enemy.Tile.Id)
+		if (arrivalFrom is not null)
+			_friendly.MoveTo(tile, arrivalFrom.Center);
+		else
 			ShowShot(_firefight.Friendly, _firefight.Enemy);
 		Refresh();
 	}
@@ -464,6 +466,8 @@ public partial class BattleScene : Node3D
 
 	private void ShowShot(Firefight.Infantry attacker, Firefight.Infantry defender)
 	{
+		var shooter = attacker.IsFriendly ? _friendly : _enemy;
+		shooter.Face(defender.Tile.Center - attacker.Tile.Center);
 		_shotAudio.Play();
 
 		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * InfantryPresenter.RifleHeight;
@@ -617,8 +621,8 @@ public partial class BattleScene : Node3D
 
 		var friendly = _firefight.Friendly;
 		var enemy = _firefight.Enemy;
-		_friendly.Refresh(_tileViews[friendly.Tile.Id], friendly.IsAlive, friendlyStatus);
-		_enemy.Refresh(_tileViews[enemy.Tile.Id], enemy.IsAlive, enemyStatus);
+		_friendly.Refresh(friendly.IsAlive, friendlyStatus);
+		_enemy.Refresh(enemy.IsAlive, enemyStatus);
 		RefreshUnitCard();
 		RefreshTiles();
 		_bombardmentButton.Disabled = _bombardmentIncoming || !_firefight.CanBombard;

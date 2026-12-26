@@ -181,7 +181,8 @@ public class FirefightTest
 		AssertInt(reachable[destination.Id]).IsEqual(2);
 		AssertBool(reachable.ContainsKey(enemy.Id)).IsFalse();
 		AssertBool(fight.ClickTile(blocked.Id)).IsFalse();
-		AssertBool(fight.ClickTile(destination.Id)).IsTrue();
+		AssertBool(fight.ClickTile(destination.Id, out var arrivalFrom)).IsTrue();
+		AssertInt(arrivalFrom.Id).IsEqual(intermediate.Id);
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
 		AssertInt(fight.ActionsRemaining).IsEqual(0);
 		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
