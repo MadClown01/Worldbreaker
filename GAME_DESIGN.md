@@ -11,6 +11,7 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.
 - Left-click friendly infantry to select it. Right-click a highlighted destination to move or a valid enemy target to fire. The player can tell that the shot hit by seeing the enemy lose HP.
 - The player sees reachable empty tiles and remaining action points. A unit can move up to two tiles or fire after moving at most one tile. Firing ends the unit's turn.
+- With friendly infantry selected, hovering over a reachable tile previews its movement path. Hovering over a valid enemy target previews the HP the shot would remove.
 - Ocean and mountains block infantry movement. Reachable highlights show paths around them.
 - Players can see whose turn it is and whether their infantry has used its shot. On its turn, the enemy fires once if the friendly unit is adjacent.
 - Orbital Bombardment targets one tile per player turn and deals 7 damage to any unit on that tile. Players can see whether the ability is ready, targeting, or used.

@@ -24,6 +24,7 @@ public partial class BattleCamera : Camera3D
 
 	public float AtmosphereBlend => 1f - Mathf.SmoothStep(6f, MaximumSize, Size);
 	public bool IsAtMaximumZoomOut => Size >= MaximumSize;
+	public bool IsDragging => _pointerDown && _dragging;
 
 	private Vector3 _planetCenter;
 	private float _latitude;

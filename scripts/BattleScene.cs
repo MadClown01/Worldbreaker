@@ -37,6 +37,11 @@ public partial class BattleScene : Node3D
 	private const double BombardmentFlightTime = 0.34;
 	private readonly Dictionary<int, TileView> _tileViews = new();
 	private readonly Queue<(PhysicsRayQueryParameters3D Ray, MouseButton Button)> _clickRays = new();
+	private readonly PhysicsRayQueryParameters3D _hoverRay = new() { CollideWithAreas = true, CollideWithBodies = false };
+	private readonly ImmediateMesh _movementArrow = new();
+	private Label3D _damagePreview;
+	private Vector2? _pointerPosition;
+	private int? _previewTileId;
 	private enum Inspection { None, FriendlyInfantry, EnemyInfantry, FriendlyBase }
 	private Inspection _inspection;
 
@@ -76,6 +81,7 @@ public partial class BattleScene : Node3D
 		_camera = GetNode<BattleCamera>("Camera3D");
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
 		_camera.SurfaceClicked += QueueTileClick;
+		GetWindow().MouseExited += OnPointerExited;
 		GetNode<PlanetAtmosphere>("WorldEnvironment").Initialize(_camera, PlanetRadius);
 		AddPlanetCore();
 		AddOrbitingShips();
@@ -90,6 +96,7 @@ public partial class BattleScene : Node3D
 		_friendly = new InfantryPresenter(_tileViews[friendlyTile.Id], _firefight.Friendly.IsFriendly);
 		_enemy = new InfantryPresenter(_tileViews[enemyTile.Id], _firefight.Enemy.IsFriendly);
 		AddFriendlyBase(tiles, startingView, friendlyTile, enemyTile);
+		AddOrderPreview();
 
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
 		_unitCard = GetNode<Control>("BattleHud/UnitCard");
@@ -105,6 +112,19 @@ public partial class BattleScene : Node3D
 		_endTurnButton.Pressed += OnEndTurnPressed;
 		Refresh();
 	}
+
+	public override void _ExitTree()
+	{
+		GetWindow().MouseExited -= OnPointerExited;
+	}
+
+	public override void _Input(InputEvent @event)
+	{
+		if (@event is InputEventMouse mouse)
+			_pointerPosition = mouse.Position;
+	}
+
+	private void OnPointerExited() => _pointerPosition = null;
 
 	public override void _Process(double delta)
 	{
@@ -214,22 +234,135 @@ public partial class BattleScene : Node3D
 		while (_clickRays.TryDequeue(out var click))
 		{
 			var (ray, button) = click;
-			ray.CollisionMask = _targetingBombardment ? TileView.SurfacePickingLayer
-				: TileView.SurfacePickingLayer | TileView.EntityPickingLayer;
-			var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
-			if (!hit.TryGetValue("collider", out var collider) || collider.AsGodotObject() is not Area3D area)
-				continue;
-
-			var entity = area.CollisionLayer == TileView.EntityPickingLayer ? area.GetParent() : null;
-			var tile = area as TileView ?? entity?.GetParent() as TileView;
-			if (tile is null || (tile.GlobalBasis * tile.Data.SurfaceNormal).Dot(ray.From - ray.To) <= 0f)
+			var (tile, hitBase) = PickTile(ray, _targetingBombardment);
+			if (tile is null)
 				continue;
 
 			if (button == MouseButton.Left)
-				OnTileSelected(tile, entity == _friendlyBase);
+				OnTileSelected(tile, hitBase);
 			else
-				OnTileOrdered(tile, entity == _friendlyBase);
+				OnTileOrdered(tile, hitBase);
 		}
+		UpdateOrderPreview();
+	}
+
+	private (TileView Tile, bool HitBase) PickTile(PhysicsRayQueryParameters3D ray, bool surfaceOnly = false)
+	{
+		ray.CollisionMask = surfaceOnly ? TileView.SurfacePickingLayer
+			: TileView.SurfacePickingLayer | TileView.EntityPickingLayer;
+		var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+		if (!hit.TryGetValue("collider", out var collider) || collider.AsGodotObject() is not Area3D area)
+			return (null, false);
+
+		var entity = area.CollisionLayer == TileView.EntityPickingLayer ? area.GetParent() : null;
+		var tile = area as TileView ?? entity?.GetParent() as TileView;
+		return tile is not null && (tile.GlobalBasis * tile.Data.SurfaceNormal).Dot(ray.From - ray.To) > 0f
+			? (tile, entity == _friendlyBase) : (null, false);
+	}
+
+	private void AddOrderPreview()
+	{
+		AddChild(new MeshInstance3D
+		{
+			Name = "MovementPreview",
+			Mesh = _movementArrow,
+			MaterialOverride = new StandardMaterial3D
+			{
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+				AlbedoColor = new Color(0.75f, 1f, 0.87f)
+			},
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		});
+		_damagePreview = new Label3D
+		{
+			Name = "DamagePreview",
+			Visible = false,
+			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+			FontSize = 48,
+			PixelSize = 0.0045f,
+			Modulate = new Color(1f, 0.76f, 0.40f)
+		};
+		AddChild(_damagePreview);
+	}
+
+	private void UpdateOrderPreview()
+	{
+		var viewport = GetViewport();
+		TileView hovered = null;
+		if (_firefight.FriendlySelected && _firefight.CanSelectFriendly
+			&& !_targetingBombardment && !_bombardmentIncoming && !_camera.IsDragging
+			&& _pointerPosition is Vector2 pointer
+			&& viewport.GetVisibleRect().HasPoint(pointer) && viewport.GuiGetHoveredControl() is null)
+		{
+			_hoverRay.From = _camera.ProjectRayOrigin(pointer);
+			_hoverRay.To = _hoverRay.From + _camera.ProjectRayNormal(pointer) * _camera.Far;
+			var (tile, hitBase) = PickTile(_hoverRay);
+			if (!hitBase && tile is { InputRayPickable: true } && tile.Data.Id != _firefight.Friendly.Tile.Id)
+				hovered = tile;
+		}
+
+		if (hovered?.Data.Id == _previewTileId)
+			return;
+
+		ClearOrderPreview();
+		if (hovered is null)
+			return;
+
+		_previewTileId = hovered.Data.Id;
+		if (_previewTileId == _firefight.Enemy.Tile.Id)
+		{
+			_damagePreview.Position = hovered.Data.Center + hovered.Data.SurfaceNormal * 1.13f;
+			_damagePreview.Text = $"{_firefight.ExpectedShotDamage} damage";
+			_damagePreview.Show();
+		}
+		else
+		{
+			DrawMovementArrow(_firefight.GetMovementPath(hovered.Data.Id));
+		}
+	}
+
+	private void ClearOrderPreview()
+	{
+		_previewTileId = null;
+		_movementArrow.ClearSurfaces();
+		_damagePreview.Hide();
+	}
+
+	private void DrawMovementArrow(IReadOnlyList<Tile> path)
+	{
+		if (path.Count < 2)
+			return;
+
+		const float height = 0.3f;
+		_movementArrow.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+		for (int i = 1; i < path.Count; i++)
+		{
+			var start = path[i - 1].Center + path[i - 1].SurfaceNormal * height;
+			var end = path[i].Center + path[i].SurfaceNormal * height;
+			var forward = (end - start).Normalized();
+			var side = forward.Cross((start + end).Normalized()).Normalized();
+			if (i == 1)
+				start += forward * 0.26f;
+
+			if (i == path.Count - 1)
+			{
+				var tip = end;
+				end -= forward * 0.27f;
+				_movementArrow.SurfaceAddVertex(tip);
+				_movementArrow.SurfaceAddVertex(end + side * 0.14f);
+				_movementArrow.SurfaceAddVertex(end - side * 0.14f);
+			}
+
+			var width = side * 0.045f;
+			_movementArrow.SurfaceAddVertex(start - width);
+			_movementArrow.SurfaceAddVertex(start + width);
+			_movementArrow.SurfaceAddVertex(end + width);
+			_movementArrow.SurfaceAddVertex(start - width);
+			_movementArrow.SurfaceAddVertex(end + width);
+			_movementArrow.SurfaceAddVertex(end - width);
+		}
+		_movementArrow.SurfaceEnd();
 	}
 
 	private void AddPlanetCore()
@@ -452,6 +585,7 @@ public partial class BattleScene : Node3D
 
 	private void Refresh(bool friendlyHit = false)
 	{
+		ClearOrderPreview();
 		_targetingBombardment &= _firefight.CanBombard;
 		var friendlyStatus = $"Friendly infantry\n{_firefight.Friendly.Hp} HP";
 		if (friendlyHit)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Worldbreaker.Systems;
 
@@ -27,6 +28,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public bool CanSelectFriendly => CanEndTurn && ActionsRemaining > 0;
 	public bool EnemyIsTargetable => FriendlySelected && CanSelectFriendly && !PlayerHasFired
 		&& Friendly.Tile.NeighborIds.Contains(Enemy.Tile.Id);
+	public int ExpectedShotDamage => EnemyIsTargetable ? Math.Min(ShotDamage, Enemy.Hp) : 0;
 
 	public bool ClickTile(int tileId)
 	{
@@ -42,42 +44,61 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (tileId == Enemy.Tile.Id)
 			return TryPlayerShot();
 
-		if (!GetReachableTiles().TryGetValue(tileId, out var cost))
+		if (!FindMovementRoutes().TryGetValue(tileId, out var route))
 			return false;
 
 		Friendly = Friendly with { Tile = board[tileId] };
-		SpendActions(cost);
+		SpendActions(route.Cost);
 		return true;
 	}
 
-	public IReadOnlyDictionary<int, int> GetReachableTiles()
+	public IReadOnlyDictionary<int, int> GetReachableTiles() =>
+		FindMovementRoutes().ToDictionary(entry => entry.Key, entry => entry.Value.Cost);
+
+	public IReadOnlyList<Tile> GetMovementPath(int tileId)
 	{
-		var costs = new Dictionary<int, int>();
+		var routes = FindMovementRoutes();
+		if (!routes.ContainsKey(tileId))
+			return Array.Empty<Tile>();
+
+		var path = new List<Tile> { board[tileId] };
+		while (routes.TryGetValue(tileId, out var route))
+		{
+			tileId = route.Previous;
+			path.Add(board[tileId]);
+		}
+		path.Reverse();
+		return path;
+	}
+
+	private Dictionary<int, (int Cost, int Previous)> FindMovementRoutes()
+	{
+		var routes = new Dictionary<int, (int Cost, int Previous)>();
 		if (!CanSelectFriendly || !FriendlySelected)
-			return costs;
+			return routes;
 
 		int origin = Friendly.Tile.Id;
 		int occupied = Enemy.Tile.Id;
 		var frontier = new Queue<int>();
-		costs.Add(origin, 0);
+		routes.Add(origin, (0, origin));
 		frontier.Enqueue(origin);
 
 		while (frontier.TryDequeue(out var current))
 		{
-			int nextCost = costs[current] + 1;
+			int nextCost = routes[current].Cost + 1;
 			if (nextCost > ActionsRemaining)
 				continue;
 
 			foreach (int neighbor in board[current].NeighborIds)
 			{
 				if (neighbor != occupied && board.TryGetValue(neighbor, out var tile) && tile.IsPassable
-					&& costs.TryAdd(neighbor, nextCost))
+					&& routes.TryAdd(neighbor, (nextCost, current)))
 					frontier.Enqueue(neighbor);
 			}
 		}
 
-		costs.Remove(origin);
-		return costs;
+		routes.Remove(origin);
+		return routes;
 	}
 
 	public void EnableUnlimitedFleetAbilities() => UnlimitedFleetAbilities = true;
@@ -100,10 +121,11 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	private bool TryPlayerShot()
 	{
-		if (!EnemyIsTargetable)
+		int damage = ExpectedShotDamage;
+		if (damage == 0)
 			return false;
 
-		Enemy = ApplyDamage(Enemy, ShotDamage);
+		Enemy = ApplyDamage(Enemy, damage);
 		PlayerHasFired = true;
 		SpendActions(ActionsRemaining);
 		return true;
