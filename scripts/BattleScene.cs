@@ -15,9 +15,10 @@ public partial class BattleScene : Node3D
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
-	private const int OrbitingShipCount = 3;
+	private const int OrbitingShipCount = 6;
 	private const float ShipOrbitRadius = PlanetRadius + 3.4f;
 	private const float ShipOrbitSpeed = 0.08f;
+	private const float ShipFadeDuration = 0.35f;
 	private static readonly Basis ShipOrbitPlane = new(Vector3.Right, Mathf.DegToRad(22f));
 	private const float OrbitalTrailLength = PlanetRadius * 6f;
 	private const float OrbitalShellRadius = 0.055f;
@@ -28,7 +29,10 @@ public partial class BattleScene : Node3D
 
 	private BattleCamera _camera;
 	private Node3D _orbitingShips;
+	private MeshInstance3D[] _shipMeshes;
+	private (OmniLight3D Light, Color FullColor)[] _shipLights;
 	private float _shipOrbitAngle;
+	private float _shipFadeProgress;
 	private Firefight _firefight;
 	private InfantryPresenter _friendly;
 	private InfantryPresenter _enemy;
@@ -82,16 +86,29 @@ public partial class BattleScene : Node3D
 	{
 		_shipOrbitAngle = Mathf.PosMod(_shipOrbitAngle + ShipOrbitSpeed * (float)delta, Mathf.Tau);
 		_orbitingShips.Basis = ShipOrbitPlane * new Basis(Vector3.Up, _shipOrbitAngle);
-		_orbitingShips.Visible = _camera.IsAtMaximumZoomOut;
+
+		float target = _camera.IsAtMaximumZoomOut ? 1f : 0f;
+		float progress = Mathf.MoveToward(_shipFadeProgress, target, (float)delta / ShipFadeDuration);
+		if (progress == _shipFadeProgress)
+			return;
+
+		_shipFadeProgress = progress;
+		float opacity = Mathf.SmoothStep(0f, 1f, progress);
+		foreach (var mesh in _shipMeshes)
+			mesh.Transparency = 1f - opacity;
+		foreach (var (light, fullColor) in _shipLights)
+			light.LightColor = Colors.Black.Lerp(fullColor, opacity);
+		_orbitingShips.Visible = progress > 0f;
 	}
 
 	private void AddOrbitingShips()
 	{
+		_shipFadeProgress = _camera.IsAtMaximumZoomOut ? 1f : 0f;
 		_orbitingShips = new Node3D
 		{
 			Name = "OrbitingShips",
 			Basis = ShipOrbitPlane,
-			Visible = _camera.IsAtMaximumZoomOut
+			Visible = _shipFadeProgress > 0f
 		};
 		AddChild(_orbitingShips);
 
@@ -106,6 +123,11 @@ public partial class BattleScene : Node3D
 			flash.Play("muzzle_flash");
 			flash.Seek(flash.CurrentAnimationLength * i / OrbitingShipCount, update: true);
 		}
+
+		_shipMeshes = _orbitingShips.FindChildren("*", nameof(MeshInstance3D), owned: false)
+			.Cast<MeshInstance3D>().ToArray();
+		_shipLights = _orbitingShips.FindChildren("*", nameof(OmniLight3D), owned: false)
+			.Cast<OmniLight3D>().Select(light => (light, light.LightColor)).ToArray();
 	}
 
 	private void QueueTileClick(Vector2 position)
