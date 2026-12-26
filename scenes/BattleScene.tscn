@@ -13,6 +13,9 @@
 [ext_resource type="Texture2D" uid="uid://dcgkh8lq87liq" path="res://assets/orbital-bombardment.png" id="11_bombardment"]
 [ext_resource type="AudioStream" uid="uid://j43gspwtoaww" path="res://assets/orbital-bombardment.ogg" id="12_bombardment_audio"]
 [ext_resource type="PackedScene" path="res://prefabs/spaceship.tscn" id="13_spaceship"]
+[ext_resource type="Script" uid="uid://dsaas735igb5y" path="res://scripts/PlanetAtmosphere.cs" id="14_atmosphere"]
+[ext_resource type="Shader" uid="uid://dnlk8ynx3r6qg" path="res://shaders/orbital_sky.gdshader" id="15_sky"]
+[ext_resource type="Shader" uid="uid://chl77g808kd2m" path="res://shaders/atmospheric_rim.gdshader" id="16_rim"]
 
 [sub_resource type="Shader" id="Shader_orbital_trail"]
 code = "shader_type spatial;
@@ -68,9 +71,34 @@ corner_radius_top_right = 5
 corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+resource_local_to_scene = true
+shader = ExtResource("15_sky")
+
+[sub_resource type="Sky" id="Sky_planet"]
+resource_local_to_scene = true
+sky_material = SubResource("ShaderMaterial_sky")
+radiance_size = 0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rim"]
+resource_local_to_scene = true
+shader = ExtResource("16_rim")
+
+[sub_resource type="SphereMesh" id="SphereMesh_rim"]
+radius = 1.0
+height = 2.0
+radial_segments = 128
+rings = 64
+
 [sub_resource type="Environment" id="Environment_planet"]
-background_mode = 1
-background_color = Color(0.035, 0.045, 0.065, 1)
+resource_local_to_scene = true
+background_mode = 2
+sky = SubResource("Sky_planet")
+sky_custom_fov = 62.0
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.51, 0.65, 0.77, 1)
+fog_sky_affect = 0.0
 ambient_light_source = 2
 ambient_light_color = Color(0.76, 0.82, 0.90, 1)
 ambient_light_sky_contribution = 0.0
@@ -109,6 +137,12 @@ light_energy = 1.4
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_planet")
+script = ExtResource("14_atmosphere")
+
+[node name="Rim" type="MeshInstance3D" parent="WorldEnvironment"]
+cast_shadow = 0
+material_override = SubResource("ShaderMaterial_rim")
+mesh = SubResource("SphereMesh_rim")
 
 [node name="Area3D" parent="." unique_id=1320823522 instance=ExtResource("1_ltshs")]
 

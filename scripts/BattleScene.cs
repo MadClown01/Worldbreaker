@@ -67,6 +67,7 @@ public partial class BattleScene : Node3D
 		_camera = GetNode<BattleCamera>("Camera3D");
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
 		_camera.SurfaceClicked += QueueTileClick;
+		GetNode<PlanetAtmosphere>("WorldEnvironment").Initialize(_camera, PlanetRadius);
 		AddPlanetCore();
 		AddOrbitingShips();
 

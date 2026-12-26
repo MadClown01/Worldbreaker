@@ -22,6 +22,7 @@ public partial class BattleCamera : Camera3D
 	private const float MinCoastSpeed = 0.025f;
 	private const ulong ReleaseWindowMs = 110;
 
+	public float AtmosphereBlend => 1f - Mathf.SmoothStep(6f, MaximumSize, Size);
 	public bool IsAtMaximumZoomOut => Size >= MaximumSize;
 
 	private Vector3 _planetCenter;
