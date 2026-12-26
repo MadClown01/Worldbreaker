@@ -1,34 +1,78 @@
 [gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hull"]
-albedo_color = Color(0.69, 0.76, 0.83, 1)
+[ext_resource type="Mesh" uid="uid://dkde4ljfs1jp3" path="res://assets/battleship-blade.obj" id="1_blade"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wings"]
-albedo_color = Color(0.38, 0.49, 0.61, 1)
+[sub_resource type="Shader" id="Shader_armour"]
+code = "shader_type spatial;
+varying vec3 local_position;
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_engine"]
-shading_mode = 0
-albedo_color = Color(0.3, 0.75, 1, 1)
+void vertex() {
+    local_position = VERTEX;
+}
 
-[sub_resource type="BoxMesh" id="BoxMesh_hull"]
-material = SubResource("StandardMaterial3D_hull")
-size = Vector3(0.22, 0.14, 0.49)
+void fragment() {
+    vec3 paint = COLOR.rgb;
+    // The white drive cores, blue jets and amber windows use the brightest vertex colours.
+    float lit = step(0.91, max(paint.r, paint.b));
+    vec3 grain = floor(local_position * vec3(210.0, 210.0, 78.0));
+    float wear = fract(dot(fract(grain * 0.1031), grain.yzx + 33.33));
+    vec3 steel = pow(paint, vec3(2.2));
+    ALBEDO = steel * mix(0.80, 1.13, wear);
+    ROUGHNESS = mix(0.48, 0.77, wear);
+    METALLIC = 0.28;
+    EMISSION = steel * mix(0.17, 2.0, lit);
+}"
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_nose"]
-material = SubResource("StandardMaterial3D_hull")
-top_radius = 0.0
-bottom_radius = 0.11
-height = 0.21
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_armour"]
+shader = SubResource("Shader_armour")
+
+[sub_resource type="Shader" id="Shader_exhaust"]
+code = "shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+varying float distance_from_drive;
+varying float phase;
+
+void vertex() {
+    distance_from_drive = clamp(VERTEX.y + 0.5, 0.0, 1.0);
+    phase = dot(MODEL_MATRIX[3].xyz, vec3(5.0, 2.0, 7.0));
+    VERTEX.y += distance_from_drive * 0.055 * sin(TIME * 8.0 + phase);
+}
+
+void fragment() {
+    float t = distance_from_drive;
+    float pulse = 0.94 + 0.06 * sin(TIME * 11.0 + phase);
+    ALBEDO = mix(vec3(0.83, 0.98, 1.0), vec3(0.04, 0.32, 1.0), smoothstep(0.0, 0.44, t));
+    ALPHA = pulse * pow(1.0 - t, 1.65);
+}"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_exhaust"]
+shader = SubResource("Shader_exhaust")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_trim"]
+albedo_color = Color(0.66, 0.5, 0.3, 1)
+metallic = 0.25
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_prow"]
+material = SubResource("StandardMaterial3D_trim")
+top_radius = 0.002
+bottom_radius = 0.016
+height = 0.41
 radial_segments = 4
 rings = 0
 
-[sub_resource type="BoxMesh" id="BoxMesh_wings"]
-material = SubResource("StandardMaterial3D_wings")
-size = Vector3(0.52, 0.065, 0.21)
+[sub_resource type="BoxMesh" id="BoxMesh_brace"]
+material = SubResource("StandardMaterial3D_trim")
+size = Vector3(0.316, 0.021, 0.021)
 
-[sub_resource type="BoxMesh" id="BoxMesh_engine"]
-material = SubResource("StandardMaterial3D_engine")
-size = Vector3(0.15, 0.085, 0.048)
+[sub_resource type="CylinderMesh" id="CylinderMesh_exhaust"]
+material = SubResource("ShaderMaterial_exhaust")
+top_radius = 0.02
+bottom_radius = 0.5
+height = 1.0
+radial_segments = 12
+rings = 0
+cap_top = false
+cap_bottom = false
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash"]
 shading_mode = 0
@@ -36,13 +80,13 @@ albedo_color = Color(1, 0.52, 0.12, 1)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash_core"]
 shading_mode = 0
-albedo_color = Color(1, 0.95, 0.58, 1)
+albedo_color = Color(1, 0.99, 0.82, 1)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_flash"]
 material = SubResource("StandardMaterial3D_flash")
 top_radius = 0.0
-bottom_radius = 0.028
-height = 0.1
+bottom_radius = 0.043
+height = 0.15
 radial_segments = 5
 rings = 0
 
@@ -60,7 +104,7 @@ loop_mode = 1
 tracks/0/type = "value"
 tracks/0/path = NodePath("PortMuzzleFlash:visible")
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.6, 0.75),
+"times": PackedFloat32Array(0, 0.6, 0.85),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [false, true, false]
@@ -68,18 +112,18 @@ tracks/0/keys = {
 tracks/1/type = "value"
 tracks/1/path = NodePath("PortMuzzleFlash:scale")
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.6, 0.75),
-"transitions": PackedFloat32Array(1, 1, 1),
+"times": PackedFloat32Array(0, 0.6, 0.68, 0.85),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
-"values": [Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(0.45, 0.45, 0.45)]
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(0.37, 0.48, 0.48), Vector3(0.01, 0.01, 0.01)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("PortMuzzleFlash/FlashLight:light_energy")
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.6, 0.75),
-"transitions": PackedFloat32Array(1, 1, 1),
+"times": PackedFloat32Array(0, 0.6, 0.68, 0.85),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
-"values": [0.0, 57.0, 0.0]
+"values": [0.0, 86.0, 9.0, 0.0]
 }
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_muzzle_flash"]
@@ -90,31 +134,49 @@ _data = {
 [node name="Spaceship" type="Node3D"]
 
 [node name="Hull" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_armour")
 cast_shadow = 0
-mesh = SubResource("BoxMesh_hull")
+mesh = ExtResource("1_blade")
 
 [node name="Nose" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0, -0.345)
-rotation = Vector3(-1.5707964, 0, 0)
+position = Vector3(0, 0.069, -0.754)
+rotation = Vector3(-1.69, 0, 0)
 cast_shadow = 0
-mesh = SubResource("CylinderMesh_nose")
+mesh = SubResource("CylinderMesh_prow")
 
 [node name="Wings" type="MeshInstance3D" parent="."]
-position = Vector3(0, -0.025, 0.105)
+position = Vector3(0, 0.103, 0.497)
 cast_shadow = 0
-mesh = SubResource("BoxMesh_wings")
+mesh = SubResource("BoxMesh_brace")
 
 [node name="Engine" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0, 0.259)
+position = Vector3(0, 0, 1.055)
+rotation = Vector3(1.5707964, 0, 0)
+scale = Vector3(0.118, 0.22, 0.118)
 cast_shadow = 0
-mesh = SubResource("BoxMesh_engine")
+mesh = SubResource("CylinderMesh_exhaust")
+
+[node name="PortExhaust" type="MeshInstance3D" parent="."]
+position = Vector3(-0.128, 0, 0.95)
+rotation = Vector3(1.5707964, 0, 0)
+scale = Vector3(0.07, 0.14, 0.07)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_exhaust")
+
+[node name="StarboardExhaust" type="MeshInstance3D" parent="."]
+position = Vector3(0.128, 0, 0.95)
+rotation = Vector3(1.5707964, 0, 0)
+scale = Vector3(0.07, 0.14, 0.07)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_exhaust")
 
 [node name="PortMuzzleFlash" type="Node3D" parent="."]
-position = Vector3(-0.26, 0.015, 0.07)
+position = Vector3(0, -0.183, -0.036)
+rotation = Vector3(0, 0, 1.5707964)
 visible = false
 
 [node name="Flare" type="MeshInstance3D" parent="PortMuzzleFlash"]
-position = Vector3(-0.05, 0, 0)
+position = Vector3(-0.075, 0, 0)
 rotation = Vector3(0, 0, 1.5707964)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_flash")
@@ -125,7 +187,7 @@ cast_shadow = 0
 mesh = SubResource("SphereMesh_flash_core")
 
 [node name="FlashLight" type="OmniLight3D" parent="PortMuzzleFlash"]
-position = Vector3(0, 0.105, 0)
+position = Vector3(-0.072, 0, 0)
 light_color = Color(1, 0.62, 0.22, 1)
 light_energy = 0.0
 omni_range = 0.55

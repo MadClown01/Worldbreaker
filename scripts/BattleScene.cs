@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -15,11 +16,19 @@ public partial class BattleScene : Node3D
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
-	private const int OrbitingShipCount = 6;
-	private const float ShipOrbitRadius = PlanetRadius + 3.4f;
-	private const float ShipOrbitSpeed = 0.08f;
 	private const float ShipFadeDuration = 0.35f;
-	private static readonly Basis ShipOrbitPlane = new(Vector3.Right, Mathf.DegToRad(22f));
+	private const float ShipOrbitSpeed = 0.022f;
+	private const float ReferenceOrbitRadius = PlanetRadius + 6.8f;
+	private static readonly Basis PlanetFacingRoll = new(Vector3.Back, -Mathf.Pi / 2f);
+	private static readonly (float Altitude, float Inclination, float Phase)[] ShipOrbits =
+	{
+		(6.8f, 22f, 0f),
+		(5.9f, 15f, 46f),
+		(7.7f, 28f, 124f),
+		(6.8f, 22f, 168f),
+		(7.7f, 28f, 239f),
+		(5.9f, 15f, 307f)
+	};
 	private const float OrbitalTrailLength = PlanetRadius * 6f;
 	private const float OrbitalShellRadius = 0.055f;
 	// Match the approach whistle before the impact in orbital-bombardment.ogg.
@@ -31,7 +40,8 @@ public partial class BattleScene : Node3D
 	private Node3D _orbitingShips;
 	private MeshInstance3D[] _shipMeshes;
 	private (OmniLight3D Light, Color FullColor)[] _shipLights;
-	private float _shipOrbitAngle;
+	private readonly (Node3D Ship, Basis Plane, float Radius, float Speed, float Angle)[] _orbits =
+		new (Node3D, Basis, float, float, float)[ShipOrbits.Length];
 	private float _shipFadeProgress;
 	private Firefight _firefight;
 	private InfantryPresenter _friendly;
@@ -84,8 +94,12 @@ public partial class BattleScene : Node3D
 
 	public override void _Process(double delta)
 	{
-		_shipOrbitAngle = Mathf.PosMod(_shipOrbitAngle + ShipOrbitSpeed * (float)delta, Mathf.Tau);
-		_orbitingShips.Basis = ShipOrbitPlane * new Basis(Vector3.Up, _shipOrbitAngle);
+		foreach (ref var orbit in _orbits.AsSpan())
+		{
+			orbit.Angle = Mathf.PosMod(orbit.Angle + orbit.Speed * (float)delta, Mathf.Tau);
+			var heading = orbit.Plane * new Basis(Vector3.Up, orbit.Angle);
+			orbit.Ship.Transform = new Transform3D(heading * PlanetFacingRoll, heading.X * orbit.Radius);
+		}
 
 		float target = _camera.IsAtMaximumZoomOut ? 1f : 0f;
 		float progress = Mathf.MoveToward(_shipFadeProgress, target, (float)delta / ShipFadeDuration);
@@ -107,21 +121,24 @@ public partial class BattleScene : Node3D
 		_orbitingShips = new Node3D
 		{
 			Name = "OrbitingShips",
-			Basis = ShipOrbitPlane,
 			Visible = _shipFadeProgress > 0f
 		};
 		AddChild(_orbitingShips);
 
-		for (int i = 0; i < OrbitingShipCount; i++)
+		for (int i = 0; i < ShipOrbits.Length; i++)
 		{
-			var heading = new Basis(Vector3.Up, Mathf.Tau * i / OrbitingShipCount);
+			var (altitude, inclination, phase) = ShipOrbits[i];
+			var plane = new Basis(Vector3.Right, Mathf.DegToRad(inclination));
+			float radius = PlanetRadius + altitude;
+			// Circular orbital speed in radians per second scales with radius to the power -3/2.
+			float speed = ShipOrbitSpeed * Mathf.Pow(ReferenceOrbitRadius / radius, 1.5f);
 			var ship = SpaceshipScene.Instantiate<Node3D>();
-			ship.Transform = new Transform3D(heading, heading.X * ShipOrbitRadius);
+			_orbits[i] = (ship, plane, radius, speed, Mathf.DegToRad(phase));
 			_orbitingShips.AddChild(ship, forceReadableName: true);
 
 			var flash = ship.GetNode<AnimationPlayer>("MuzzleFlashPlayer");
 			flash.Play("muzzle_flash");
-			flash.Seek(flash.CurrentAnimationLength * i / OrbitingShipCount, update: true);
+			flash.Seek(flash.CurrentAnimationLength * i / ShipOrbits.Length, update: true);
 		}
 
 		_shipMeshes = _orbitingShips.FindChildren("*", nameof(MeshInstance3D), owned: false)
