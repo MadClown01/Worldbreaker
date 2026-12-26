@@ -735,8 +735,13 @@ public partial class BattleScene : Node3D
 			Scale = new Vector3(1f, OrbitalTrailLength, 1f),
 			Mesh = new CylinderMesh
 			{
-				Height = 1f, BottomRadius = 0.09f, TopRadius = 0.01f,
-				RadialSegments = 8, Rings = 0, CapTop = false, CapBottom = false
+				Height = 1f,
+				BottomRadius = 0.09f,
+				TopRadius = 0.01f,
+				RadialSegments = 8,
+				Rings = 0,
+				CapTop = false,
+				CapBottom = false
 			},
 			MaterialOverride = OrbitalTrailMaterial,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off

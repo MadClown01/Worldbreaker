@@ -95,9 +95,7 @@ GameState mutates → Output signals → UI updates → Win Condition Check
 
 ### C# Guidelines
 
-- Use **PascalCase** for classes, methods, and properties
-- Use **_camelCase** for private fields
-- Use **camelCase** for local variables and parameters
+- Follow [CODING_STANDARDS.md](../CODING_STANDARDS.md) for naming and formatting.
 - Prefer explicit types over `var` except where the type is obvious from context
 - Add XML doc comments to public methods
 - Keep methods focused and single-responsibility

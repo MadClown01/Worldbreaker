@@ -62,7 +62,7 @@ public struct Hex
 		{
 			throw new ArgumentException($"q + r + s must be 0. It was found to be {q + r + s}");
 		}
-			
+
 
 		this.q = q;
 		this.r = r;
@@ -97,7 +97,7 @@ public struct Hex
 	}
 
 	static public List<Hex> directions = new List<Hex> { new Hex(1, 0, -1), new Hex(1, -1, 0), new Hex(0, -1, 1), new Hex(-1, 0, 1), new Hex(-1, 1, 0), new Hex(0, 1, -1) };
-	
+
 	static public Hex Direction(int direction)
 	{
 		return Hex.directions[direction];
@@ -109,7 +109,7 @@ public struct Hex
 	}
 
 	static public List<Hex> diagonals = new List<Hex> { new Hex(2, -1, -1), new Hex(1, -2, 1), new Hex(-1, -1, 2), new Hex(-2, 1, 1), new Hex(-1, 2, -1), new Hex(1, 1, -2) };
-	
+
 	public Hex DiagonalNeighbor(int direction)
 	{
 		return Add(Hex.diagonals[direction]);
@@ -197,13 +197,13 @@ struct FractionalHex
 		}
 		else
 			if (r_diff > s_diff)
-		{
-			ri = -qi - si;
-		}
-		else
-		{
-			si = -qi - ri;
-		}
+			{
+				ri = -qi - si;
+			}
+			else
+			{
+				si = -qi - ri;
+			}
 		return new Hex(qi, ri, si);
 	}
 

@@ -310,12 +310,12 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 		var routes = FindMovementRoutes(enemy.Tile.Id, int.MaxValue);
 		var targets = from unit in FriendlyUnits
-			where unit.IsAlive
-			from route in routes
-			where route.Value.Cost == 0 || CanMoveInto(route.Key)
-			where IsInRange(enemy with { Tile = board[route.Key] }, unit.Tile.Id)
-			orderby route.Value.Cost, unit.Hp, unit.Tile.Id, route.Key
-			select (Unit: unit, FiringTile: route.Key);
+					  where unit.IsAlive
+					  from route in routes
+					  where route.Value.Cost == 0 || CanMoveInto(route.Key)
+					  where IsInRange(enemy with { Tile = board[route.Key] }, unit.Tile.Id)
+					  orderby route.Value.Cost, unit.Hp, unit.Tile.Id, route.Key
+					  select (Unit: unit, FiringTile: route.Key);
 		var (unitTarget, destination) = targets.FirstOrDefault();
 		if (unitTarget is null)
 		{

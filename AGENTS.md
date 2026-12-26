@@ -9,6 +9,7 @@ Godot 4.8 project using C# and .NET 10. See [ARCHITECTURE.md](ARCHITECTURE.md) f
 - Codex implements changes and provides concise manual verification steps. The user tests gameplay in Godot and reports observations.
 - Regularly suggest improvements to existing documentation as you work.
 - Follow [DOCS.md](DOCS.md).
+- Follow [CODING_STANDARDS.md](CODING_STANDARDS.md) for C# style and formatting checks.
 
 ## Working practices
 
