@@ -4,10 +4,19 @@ Visual direction for units, fleets and the battlefield. See [Game pillars](GAME_
 
 ## Art direction
 
-- **Infantry.** Start with five soldiers in a firing line on one tile. Gas masks conceal faces, and long tailored coats give the squad a slick silhouette. Use the Death Korps of Krieg as a reference for the masked siege-infantry look.
-- **Faction cues.** The invaders and rebels share field-grey kit and look like they come from the same military. Use faction highlights on shoulder plates, helmets and around the squad's base, taking cues from *Company of Heroes*. The invading faction uses blue highlights.
 - **Tanks and artillery.** Mix low, sleek armour with tall siege machines.
 - **Tone.** Aim for 80% serious military design and 20% absurdity.
+
+### Infantry
+
+Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-proportions.png) as the primary modelling reference. Combine the masked siege infantry of the Death Korps of Krieg with H.R. Giger’s biomechanical forms.
+
+- **Formation.** Place five soldiers in a firing line on one hex.
+- **Silhouette.** Pair long, tailored black greatcoats with flared steel helmets, broad shoulder plates and heavy boots.
+- **Proportions.** Slightly exaggerate helmets, goggles, hands and boots to keep the figures readable at gameplay zoom.
+- **Equipment.** Give each soldier a round-lensed gas mask, ribbed breathing tubes, ribcage armour and a compact military backpack.
+- **Materials.** Use restrained painted edge highlights to distinguish black wool, dark leather and weathered gunmetal.
+- **Faction cues.** Both sides wear the same kit. Use helmet stripes, shoulder plates and squad base rims to identify factions, taking cues from *Company of Heroes*. Use blue for invaders and provisionally use red-orange for rebels.
 
 ### Orbital fleet
 

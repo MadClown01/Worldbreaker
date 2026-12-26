@@ -29,6 +29,7 @@
 
 ### Ground combat
 
+- [ ] Replace infantry markers with [five-soldier squads](VISUAL_CONTEXT.md#infantry) and verify that players can recognise infantry and distinguish factions at gameplay zoom.
 - [ ] Add tanks and artillery alongside infantry on a fully visible battlefield.
 - [x] Allow movement and an attack in the same turn while enforcing one unit per hex.
 - [ ] Trigger automatic overwatch fire when an enemy moves into range.
