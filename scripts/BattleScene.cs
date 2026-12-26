@@ -9,11 +9,16 @@ namespace Worldbreaker;
 public partial class BattleScene : Node3D
 {
 	[Export] public PackedScene TileScene { get; set; }
+	[Export] public PackedScene SpaceshipScene { get; set; }
 	[Export] public Material OrbitalTrailMaterial { get; set; }
 	[Export] public Material OrbitalShellGlow { get; set; }
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
+	private const int OrbitingShipCount = 3;
+	private const float ShipOrbitRadius = PlanetRadius + 3.4f;
+	private const float ShipOrbitSpeed = 0.08f;
+	private static readonly Basis ShipOrbitPlane = new(Vector3.Right, Mathf.DegToRad(22f));
 	private const float OrbitalTrailLength = PlanetRadius * 6f;
 	private const float OrbitalShellRadius = 0.055f;
 	// Match the approach whistle before the impact in orbital-bombardment.ogg.
@@ -22,6 +27,8 @@ public partial class BattleScene : Node3D
 	private readonly Queue<PhysicsRayQueryParameters3D> _clickRays = new();
 
 	private BattleCamera _camera;
+	private Node3D _orbitingShips;
+	private float _shipOrbitAngle;
 	private Firefight _firefight;
 	private InfantryPresenter _friendly;
 	private InfantryPresenter _enemy;
@@ -47,6 +54,7 @@ public partial class BattleScene : Node3D
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
 		_camera.SurfaceClicked += QueueTileClick;
 		AddPlanetCore();
+		AddOrbitingShips();
 
 		foreach (var tile in tiles)
 		{
@@ -68,6 +76,36 @@ public partial class BattleScene : Node3D
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
 		_endTurnButton.Pressed += OnEndTurnPressed;
 		Refresh();
+	}
+
+	public override void _Process(double delta)
+	{
+		_shipOrbitAngle = Mathf.PosMod(_shipOrbitAngle + ShipOrbitSpeed * (float)delta, Mathf.Tau);
+		_orbitingShips.Basis = ShipOrbitPlane * new Basis(Vector3.Up, _shipOrbitAngle);
+		_orbitingShips.Visible = _camera.IsAtMaximumZoomOut;
+	}
+
+	private void AddOrbitingShips()
+	{
+		_orbitingShips = new Node3D
+		{
+			Name = "OrbitingShips",
+			Basis = ShipOrbitPlane,
+			Visible = _camera.IsAtMaximumZoomOut
+		};
+		AddChild(_orbitingShips);
+
+		for (int i = 0; i < OrbitingShipCount; i++)
+		{
+			var heading = new Basis(Vector3.Up, Mathf.Tau * i / OrbitingShipCount);
+			var ship = SpaceshipScene.Instantiate<Node3D>();
+			ship.Transform = new Transform3D(heading, heading.X * ShipOrbitRadius);
+			_orbitingShips.AddChild(ship, forceReadableName: true);
+
+			var flash = ship.GetNode<AnimationPlayer>("MuzzleFlashPlayer");
+			flash.Play("muzzle_flash");
+			flash.Seek(flash.CurrentAnimationLength * i / OrbitingShipCount, update: true);
+		}
 	}
 
 	private void QueueTileClick(Vector2 position)

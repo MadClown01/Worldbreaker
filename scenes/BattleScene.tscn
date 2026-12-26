@@ -12,6 +12,7 @@
 [ext_resource type="AudioStream" uid="uid://pm8chxychhuj" path="res://assets/distant-rifle-cracks.ogg" id="10_rifles"]
 [ext_resource type="Texture2D" uid="uid://dcgkh8lq87liq" path="res://assets/orbital-bombardment.png" id="11_bombardment"]
 [ext_resource type="AudioStream" uid="uid://j43gspwtoaww" path="res://assets/orbital-bombardment.ogg" id="12_bombardment_audio"]
+[ext_resource type="PackedScene" path="res://prefabs/spaceship.tscn" id="13_spaceship"]
 
 [sub_resource type="Shader" id="Shader_orbital_trail"]
 code = "shader_type spatial;
@@ -92,6 +93,7 @@ stream_0/stream = ExtResource("10_rifles")
 [node name="BattleScene" type="Node3D" unique_id=420775610]
 script = ExtResource("2_battle")
 TileScene = ExtResource("1_ltshs")
+SpaceshipScene = ExtResource("13_spaceship")
 OrbitalTrailMaterial = SubResource("ShaderMaterial_orbital_trail")
 OrbitalShellGlow = SubResource("ShaderMaterial_orbital_shell_glow")
 

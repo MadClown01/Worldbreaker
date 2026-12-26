@@ -1,0 +1,136 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hull"]
+albedo_color = Color(0.69, 0.76, 0.83, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wings"]
+albedo_color = Color(0.38, 0.49, 0.61, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_engine"]
+shading_mode = 0
+albedo_color = Color(0.3, 0.75, 1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hull"]
+material = SubResource("StandardMaterial3D_hull")
+size = Vector3(0.22, 0.14, 0.49)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nose"]
+material = SubResource("StandardMaterial3D_hull")
+top_radius = 0.0
+bottom_radius = 0.11
+height = 0.21
+radial_segments = 4
+rings = 0
+
+[sub_resource type="BoxMesh" id="BoxMesh_wings"]
+material = SubResource("StandardMaterial3D_wings")
+size = Vector3(0.52, 0.065, 0.21)
+
+[sub_resource type="BoxMesh" id="BoxMesh_engine"]
+material = SubResource("StandardMaterial3D_engine")
+size = Vector3(0.15, 0.085, 0.048)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash"]
+shading_mode = 0
+albedo_color = Color(1, 0.52, 0.12, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash_core"]
+shading_mode = 0
+albedo_color = Color(1, 0.95, 0.58, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_flash"]
+material = SubResource("StandardMaterial3D_flash")
+top_radius = 0.0
+bottom_radius = 0.028
+height = 0.1
+radial_segments = 5
+rings = 0
+
+[sub_resource type="SphereMesh" id="SphereMesh_flash_core"]
+material = SubResource("StandardMaterial3D_flash_core")
+radius = 0.025
+height = 0.05
+radial_segments = 8
+rings = 4
+
+[sub_resource type="Animation" id="Animation_muzzle_flash"]
+resource_name = "muzzle_flash"
+length = 3.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath("PortMuzzleFlash:visible")
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.6, 0.75),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("PortMuzzleFlash:scale")
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.6, 0.75),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(0.45, 0.45, 0.45)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("PortMuzzleFlash/FlashLight:light_energy")
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.6, 0.75),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 57.0, 0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_muzzle_flash"]
+_data = {
+&"muzzle_flash": SubResource("Animation_muzzle_flash")
+}
+
+[node name="Spaceship" type="Node3D"]
+
+[node name="Hull" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_hull")
+
+[node name="Nose" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.345)
+rotation = Vector3(-1.5707964, 0, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_nose")
+
+[node name="Wings" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.025, 0.105)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_wings")
+
+[node name="Engine" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.259)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_engine")
+
+[node name="PortMuzzleFlash" type="Node3D" parent="."]
+position = Vector3(-0.26, 0.015, 0.07)
+visible = false
+
+[node name="Flare" type="MeshInstance3D" parent="PortMuzzleFlash"]
+position = Vector3(-0.05, 0, 0)
+rotation = Vector3(0, 0, 1.5707964)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_flash")
+
+[node name="Core" type="MeshInstance3D" parent="PortMuzzleFlash"]
+position = Vector3(-0.015, 0, 0)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_flash_core")
+
+[node name="FlashLight" type="OmniLight3D" parent="PortMuzzleFlash"]
+position = Vector3(0, 0.105, 0)
+light_color = Color(1, 0.62, 0.22, 1)
+light_energy = 0.0
+omni_range = 0.55
+
+[node name="MuzzleFlashPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_muzzle_flash")
+}

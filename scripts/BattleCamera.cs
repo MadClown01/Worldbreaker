@@ -22,6 +22,8 @@ public partial class BattleCamera : Camera3D
 	private const float MinCoastSpeed = 0.025f;
 	private const ulong ReleaseWindowMs = 110;
 
+	public bool IsAtMaximumZoomOut => Size >= MaximumSize;
+
 	private Vector3 _planetCenter;
 	private float _latitude;
 	private float _longitude;
