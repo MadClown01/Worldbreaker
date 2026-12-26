@@ -10,9 +10,10 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class BattleSelectionTest
 {
-	[TestCase(false, "Enemy infantry", "10 HP")]
-	[TestCase(true, "Friendly base", "20 HP")]
-	public async Task SelectingAnotherEntityClearsFriendlyOrders(bool selectBase, string title, string health)
+	[TestCase("", "Enemy infantry", "10 HP")]
+	[TestCase("FriendlyBase", "Friendly base", "20 HP")]
+	[TestCase("EnemyBase", "Enemy base", "20 HP")]
+	public async Task SelectingAnotherEntityClearsFriendlyOrders(string baseName, string title, string health)
 	{
 		// GdUnit invokes C# tests on a worker thread. Scene and viewport operations need the main thread.
 		var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -23,7 +24,7 @@ public class BattleSelectionTest
 		{
 			try
 			{
-				await CheckSelection(selectBase, title, health);
+				await CheckSelection(baseName, title, health);
 				completion.SetResult();
 			}
 			catch (Exception exception)
@@ -33,7 +34,7 @@ public class BattleSelectionTest
 		}
 	}
 
-	private static async Task CheckSelection(bool selectBase, string title, string health)
+	private static async Task CheckSelection(string baseName, string title, string health)
 	{
 		var tree = (SceneTree)Engine.GetMainLoop();
 		var viewport = new SubViewport { Size = new Vector2I(1280, 720), OwnWorld3D = true };
@@ -42,7 +43,7 @@ public class BattleSelectionTest
 		{
 			var scene = GD.Load<PackedScene>("res://scenes/BattleScene.tscn").Instantiate<Node3D>();
 			viewport.AddChild(scene);
-			await CheckSelection(scene, selectBase, title, health);
+			await CheckSelection(scene, baseName, title, health);
 		}
 		finally
 		{
@@ -50,7 +51,7 @@ public class BattleSelectionTest
 		}
 	}
 
-	private static async Task CheckSelection(Node3D scene, bool selectBase, string title, string health)
+	private static async Task CheckSelection(Node3D scene, string baseName, string title, string health)
 	{
 		scene.GetNode<AudioStreamPlayer>("ArtilleryAmbience").Stop();
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
@@ -67,9 +68,11 @@ public class BattleSelectionTest
 		AssertBool(destination.InputRayPickable).IsTrue();
 		AssertBool(enemy.InputRayPickable).IsTrue();
 
-		if (selectBase)
+		if (baseName.Length > 0)
 		{
-			var building = (Node3D)scene.FindChild("FriendlyBase", owned: false);
+			var building = (Node3D)scene.FindChild(baseName, owned: false);
+			if (baseName == "EnemyBase")
+				AssertString(building.GetParent().Name.ToString()).IsEqual("Tile_30");
 			camera.FocusOn(scene.GlobalPosition, building.GlobalPosition - scene.GlobalPosition);
 			await Click(camera, building.GetNode<Node3D>("Roof").GlobalPosition);
 		}

@@ -110,7 +110,7 @@ public class HexasphereTest
 		var pentagon = tiles.First(tile => tile.IsPentagon);
 		var friendly = tiles[pentagon.NeighborIds[0]];
 		var enemy = tiles[pentagon.NeighborIds.First(id => friendly.NeighborIds.Contains(id))];
-		var fight = new Firefight(friendly, enemy, tiles.ToDictionary(tile => tile.Id));
+		var fight = new Firefight(friendly, enemy, tiles.ToDictionary(tile => tile.Id), tiles[91], tiles[30]);
 
 		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
 		AssertInt(fight.GetReachableTiles()[pentagon.Id]).IsEqual(1);

@@ -8,15 +8,17 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 
 - The fight starts with friendly and enemy infantry on adjacent tiles, one unit per tile. Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
 - Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
+- Hovering over any tile shows its number. Hexagons and pentagons share one sequence starting at 0, assigned in planet generation order.
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.
 - Left-click friendly infantry to select it. Right-click a highlighted destination to move or a valid enemy target to fire. The player can tell that the shot hit by seeing the enemy lose HP.
 - The player sees reachable empty tiles and remaining action points. A unit can move up to two tiles or fire after moving at most one tile. Firing ends the unit's turn.
 - With friendly infantry selected, hovering over a reachable tile previews its movement path. Hovering over a valid enemy target previews the HP the shot would remove.
-- Ocean and mountains block infantry movement. Reachable highlights show paths around them.
-- Players can see whose turn it is and whether their infantry has used its shot. On its turn, the enemy fires once if the friendly unit is adjacent.
-- Orbital Bombardment targets one tile per player turn and deals 7 damage to any unit on that tile. Players can see whether the ability is ready, targeting, or used.
+- Oceans, mountains and both bases block infantry movement. Reachable highlights show paths around them.
+- Players can see whose turn it is and whether their infantry has used its shot. Infantry can fire at adjacent opposing infantry or bases for 3 damage. The enemy fires once per turn, prioritising adjacent infantry over the base.
+- Orbital Bombardment targets one tile per player turn and deals 7 damage to infantry and bases on that tile. Players can see whether the ability is ready, targeting, or used.
 - Press 1 to select or cancel Orbital Bombardment. Press 0 to enable unlimited fleet ability uses for the current battle.
-- Left-clicking infantry or the base selects it and shows its name and current HP. Selecting the enemy or the base clears any active infantry orders. Escape clears the selection. Infantry that reach zero HP are removed from the board and the result appears in the turn indicator.
+- The enemy base is on tile 30. Left-clicking infantry or either base shows its name and current HP. Selecting enemy infantry or either base clears any active infantry orders. Escape clears the selection. Infantry that reach zero HP are removed from the board.
+- Destroying the enemy base wins the battle. Losing the friendly base ends it in defeat. Each base starts with 20 HP. The turn indicator shows the result when a base reaches zero HP.
 
 ## Later gameplay
 
@@ -66,7 +68,7 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - What can the fleet do from orbit once suppression is low enough?
 - In the long term, should players choose between landing sites?
 - Does unspent reinforcement budget carry over between turns?
-- How does the base occupy and expand across tiles?
+- How should a base expand beyond its starting tile?
 - Which buildings unlock which units?
 - How does the rebel fleet arrive, and how much warning does the player get?
 - How does suppression from an opposing fleet combine with suppression from surface defences?

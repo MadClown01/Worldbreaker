@@ -98,7 +98,7 @@ public class FirefightTest
 	}
 
 	[TestCase]
-	public void DefeatEndsTheFirefightAtZeroHp()
+	public void LosingFriendlyInfantryLeavesFleetAndTurnControlsAvailable()
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1 } };
 		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
@@ -115,13 +115,16 @@ public class FirefightTest
 		AssertBool(fight.Friendly.IsAlive).IsFalse();
 		AssertBool(fight.Enemy.IsAlive).IsTrue();
 		AssertBool(fight.IsEnemyTurn).IsFalse();
-		AssertBool(fight.Finished).IsTrue();
-		AssertBool(fight.TryEndPlayerTurn()).IsFalse();
+		AssertBool(fight.Finished).IsFalse();
+		AssertBool(fight.CanBombard).IsTrue();
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		fight.FinishEnemyTurn();
 		AssertBool(fight.ClickTile(friendly.Id)).IsFalse();
 	}
 
 	[TestCase]
-	public void VictoryEndsTheFirefightWhenTheEnemyDies()
+	public void DestroyedEnemyInfantryCannotFireOrBlockMovement()
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1 } };
 		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
@@ -141,8 +144,15 @@ public class FirefightTest
 		AssertInt(fight.Enemy.Hp).IsEqual(0);
 		AssertBool(fight.Enemy.IsAlive).IsFalse();
 		AssertBool(fight.Friendly.IsAlive).IsTrue();
-		AssertBool(fight.Finished).IsTrue();
-		AssertBool(fight.TryEndPlayerTurn()).IsFalse();
+		AssertBool(fight.Finished).IsFalse();
+		AssertBool(fight.CanBombard).IsTrue();
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		fight.FinishEnemyTurn();
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertBool(fight.EnemyIsTargetable).IsFalse();
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(enemy.Id);
 	}
 
 	[TestCase]
@@ -238,7 +248,7 @@ public class FirefightTest
 
 		AssertBool(fight.TryBombard(enemy.Id)).IsTrue();
 		AssertInt(fight.Enemy.Hp).IsEqual(0);
-		AssertBool(fight.Finished).IsTrue();
+		AssertBool(fight.Finished).IsFalse();
 	}
 
 	[TestCase]
@@ -286,6 +296,95 @@ public class FirefightTest
 		AssertBool(fight.CanBombard).IsTrue();
 	}
 
-	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles) =>
-		new(friendly, enemy, otherTiles.Append(friendly).Append(enemy).ToDictionary(tile => tile.Id));
+	[TestCase]
+	public void BasesBlockDestinationsAndPathsThroughThem()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 91, 30 } };
+		var fight = CreateFight(friendly, new Tile { Id = 1 }, new Tile { Id = 2 });
+		fight.FriendlyBase.Tile.NeighborIds.Add(2);
+		fight.EnemyBase.Tile.NeighborIds.Add(2);
+		fight.ClickTile(friendly.Id);
+
+		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
+		AssertInt(fight.GetMovementPath(2).Count).IsEqual(0);
+		AssertBool(fight.ClickTile(91)).IsFalse();
+		AssertInt(fight.ActionsRemaining).IsEqual(2);
+	}
+
+	[TestCase]
+	public void MovingIntoRangeAllowsOneShotAtTheEnemyBase()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 2 } };
+		var destination = new Tile { Id = 2, NeighborIds = { 0, 30 } };
+		var fight = CreateFight(friendly, new Tile { Id = 1 }, destination);
+		fight.ClickTile(friendly.Id);
+		AssertInt(fight.ShotDamageAt(30)).IsEqual(0);
+		AssertBool(fight.ClickTile(30)).IsFalse();
+		AssertBool(fight.ClickTile(2)).IsTrue();
+		AssertInt(fight.ShotDamageAt(30)).IsEqual(3);
+		AssertBool(fight.ClickTile(30)).IsTrue();
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(2);
+		AssertInt(fight.EnemyBase.Hp).IsEqual(17);
+		AssertInt(fight.Enemy.Hp).IsEqual(10);
+		AssertBool(fight.ClickTile(30)).IsFalse();
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void InfantryCanDestroyTheOpposingBase(bool playerAttacks)
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 30 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 91 } };
+		var fight = CreateFight(friendly, enemy);
+		for (int turn = 0; turn < 7; turn++)
+		{
+			if (playerAttacks)
+			{
+				fight.ClickTile(friendly.Id);
+				AssertInt(fight.ShotDamageAt(30)).IsEqual(turn == 6 ? 2 : 3);
+				AssertBool(fight.ClickTile(30)).IsTrue();
+				if (fight.Finished)
+					break;
+			}
+			AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+			AssertBool(fight.ResolveEnemyAttack(out var target)).IsTrue();
+			AssertInt(target.Id).IsEqual(91);
+			fight.FinishEnemyTurn();
+		}
+		AssertBool(fight.Finished).IsTrue();
+		AssertInt(fight.FriendlyBase.Hp).IsEqual(playerAttacks ? 2 : 0);
+		AssertInt(fight.EnemyBase.Hp).IsEqual(playerAttacks ? 0 : 20);
+		AssertBool(fight.CanEndTurn).IsFalse();
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void DestroyingEitherBaseEndsTheBattleWithBothSquadsAlive(bool friendlyTarget)
+	{
+		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 });
+		int target = friendlyTarget ? fight.FriendlyBase.Tile.Id : fight.EnemyBase.Tile.Id;
+		fight.EnableUnlimitedFleetAbilities();
+		AssertBool(fight.ClickTile(0)).IsTrue();
+		AssertBool(fight.TryBombard(target)).IsTrue();
+		AssertBool(fight.TryBombard(target)).IsTrue();
+		AssertInt(friendlyTarget ? fight.FriendlyBase.Hp : fight.EnemyBase.Hp).IsEqual(6);
+		AssertBool(fight.Finished).IsFalse();
+
+		AssertBool(fight.TryBombard(target)).IsTrue();
+		AssertInt(fight.FriendlyBase.Hp).IsEqual(friendlyTarget ? 0 : 20);
+		AssertInt(fight.EnemyBase.Hp).IsEqual(friendlyTarget ? 20 : 0);
+		AssertBool(fight.Finished).IsTrue();
+		AssertBool(fight.FriendlySelected).IsFalse();
+		AssertBool(fight.TryEndPlayerTurn()).IsFalse();
+		AssertBool(fight.ClickTile(0)).IsFalse();
+		AssertBool(fight.TryBombard(target)).IsFalse();
+	}
+
+	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles)
+	{
+		var friendlyBase = new Tile { Id = 91 };
+		var enemyBase = new Tile { Id = 30 };
+		var board = otherTiles.Append(friendly).Append(enemy).Append(friendlyBase).Append(enemyBase);
+		return new Firefight(friendly, enemy, board.ToDictionary(tile => tile.Id), friendlyBase, enemyBase);
+	}
 }
