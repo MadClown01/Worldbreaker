@@ -176,23 +176,24 @@ public class FirefightTest
 	}
 
 	[TestCase]
-	public void TwoHexMoveSpendsTheTurnAndCannotCrossAnOccupiedHex()
+	public void TwoHexMoveCanCrossAnEnemyTileAndSpendsTheTurn()
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };
 		var enemy = new Tile { Id = 1, NeighborIds = { 0, 3, 4 } };
 		var intermediate = new Tile { Id = 2, NeighborIds = { 0, 3 } };
 		var destination = new Tile { Id = 3, NeighborIds = { 1, 2 } };
-		var blocked = new Tile { Id = 4, NeighborIds = { 1 } };
-		var fight = CreateFight(friendly, enemy, intermediate, destination, blocked);
+		var beyondEnemy = new Tile { Id = 4, NeighborIds = { 1 } };
+		var fight = CreateFight(friendly, enemy, intermediate, destination, beyondEnemy);
 
 		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
 		var reachable = fight.GetReachableTiles();
 		AssertInt(reachable[intermediate.Id]).IsEqual(1);
 		AssertInt(reachable[destination.Id]).IsEqual(2);
 		AssertBool(reachable.ContainsKey(enemy.Id)).IsFalse();
-		AssertBool(fight.ClickTile(blocked.Id)).IsFalse();
+		AssertInt(reachable[beyondEnemy.Id]).IsEqual(2);
+		AssertInt(fight.GetMovementPath(enemy.Id).Count).IsEqual(0);
 		AssertBool(fight.ClickTile(destination.Id, out var arrivalFrom)).IsTrue();
-		AssertInt(arrivalFrom.Id).IsEqual(intermediate.Id);
+		AssertInt(arrivalFrom.Id).IsEqual(enemy.Id);
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
 		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(0);
 		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
@@ -451,7 +452,7 @@ public class FirefightTest
 		AssertInt(fight.NextUnit().Tile.Id).IsEqual(infantry.Id);
 		fight.ClickTile(infantry.Id);
 		fight.ClickTile(enemy.Id);
-		AssertInt(fight.NextUnit(Firefight.UnitKind.Infantry).Tile.Id).IsEqual(tank.Id);
+		AssertInt(fight.NextUnit(fight.Friendly.Id).Tile.Id).IsEqual(tank.Id);
 
 		fight.ClickTile(tank.Id);
 		fight.WaitSelectedUnit();
@@ -463,12 +464,169 @@ public class FirefightTest
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
 		fight.ResolveEnemyAttack();
 		fight.FinishEnemyTurn();
-		AssertInt(fight.NextUnit(Firefight.UnitKind.Infantry).Tile.Id).IsEqual(tank.Id);
+		AssertInt(fight.NextUnit(fight.Friendly.Id).Tile.Id).IsEqual(tank.Id);
 
 		fight.EnableUnlimitedFleetAbilities();
 		fight.TryBombard(tank.Id);
 		fight.TryBombard(tank.Id);
-		AssertInt(fight.NextUnit(Firefight.UnitKind.Infantry).Tile.Id).IsEqual(infantry.Id);
+		AssertInt(fight.NextUnit(fight.Friendly.Id).Tile.Id).IsEqual(infantry.Id);
+	}
+
+	[TestCase]
+	public void EnemyGoesAroundMountainAndFiresAfterTheLastStep()
+	{
+		var friendly = new Tile { Id = 0 };
+		var enemy = new Tile { Id = 1, NeighborIds = { 2, 3 } };
+		var mountain = new Tile { Id = 2, Terrain = TerrainType.Mountain, NeighborIds = { 0 } };
+		var first = new Tile { Id = 3, NeighborIds = { 4 } };
+		var second = new Tile { Id = 4, NeighborIds = { 5 } };
+		var firingTile = new Tile { Id = 5, NeighborIds = { 0 } };
+		var fight = CreateFight(friendly, enemy, mountain, first, second, firingTile);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.MoveEnemy(out var previous)).IsTrue();
+		AssertInt(previous.Id).IsEqual(first.Id);
+		AssertInt(fight.Enemy.Tile.Id).IsEqual(second.Id);
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		fight.FinishEnemyTurn();
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.MoveEnemy(out previous)).IsTrue();
+		AssertInt(previous.Id).IsEqual(second.Id);
+		AssertInt(fight.Enemy.Tile.Id).IsEqual(firingTile.Id);
+		AssertInt(fight.Friendly.Hp).IsEqual(10);
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(7);
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+	}
+
+	[TestCase]
+	public void EnemyBreaksTiesByHealthThenSwitchesTargetsAfterAKill()
+	{
+		var infantry = new Tile { Id = 0 };
+		var enemy = new Tile { Id = 1, NeighborIds = { 0, 2, 3 } };
+		var tank = new Tile { Id = 2 };
+		var gun = new Tile { Id = 3 };
+		var fight = CreateFight(infantry, enemy, tank, gun);
+		fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, tank);
+		fight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, gun);
+		fight.TryBombard(gun.Id);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack(out var target)).IsTrue();
+		AssertInt(target.Id).IsEqual(gun.Id);
+		fight.FinishEnemyTurn();
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack(out target)).IsTrue();
+		AssertInt(target.Id).IsEqual(infantry.Id);
+	}
+
+	[TestCase]
+	public void FriendlyProductionNeedsASpaceAndKeepsSquadsIndependent()
+	{
+		var infantry = new Tile { Id = 0 };
+		var occupied = new Tile { Id = 2 };
+		var mountain = new Tile { Id = 3, Terrain = TerrainType.Mountain };
+		var spawn = new Tile { Id = 4, NeighborIds = { 5 } };
+		var fight = CreateFight(infantry, new Tile { Id = 1 }, occupied, mountain, spawn, new Tile { Id = 5 });
+		fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, occupied);
+		fight.FriendlyBase.Tile.NeighborIds.AddRange([2, 3]);
+		AssertBool(fight.ProduceInfantry() is null).IsTrue();
+		AssertBool(fight.HasProductionOrder).IsFalse();
+
+		fight.FriendlyBase.Tile.NeighborIds.Add(4);
+		AssertBool(fight.HasProductionOrder).IsTrue();
+		fight.WaitForProduction();
+		AssertBool(fight.HasProductionOrder).IsFalse();
+		AssertBool(fight.CanProduceInfantry).IsTrue();
+		var reinforcement = fight.ProduceInfantry();
+		AssertInt(reinforcement.Tile.Id).IsEqual(4);
+		AssertInt(reinforcement.ActionsRemaining).IsEqual(0);
+		AssertBool(fight.ProduceInfantry() is null).IsTrue();
+		AssertBool(fight.ClickTile(4)).IsFalse();
+		AssertBool(fight.ClickTile(5)).IsFalse();
+		AssertBool(fight.NextUnit() is null).IsTrue();
+
+		fight.TryEndPlayerTurn();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(2);
+		AssertBool(fight.ClickTile(4)).IsTrue();
+		AssertBool(fight.ClickTile(5)).IsTrue();
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(0);
+		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(1);
+	}
+
+	[TestCase]
+	public void EnemyProducesOneSquadAfterItsTurnAndUsesItOnTheNextTurn()
+	{
+		var friendly = new Tile { Id = 0 };
+		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
+		var spawn = new Tile { Id = 2, NeighborIds = { 0 } };
+		var fight = CreateFight(friendly, enemy, spawn);
+		fight.EnemyBase.Tile.NeighborIds.AddRange([enemy.Id, spawn.Id]);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		var reinforcement = fight.FinishEnemyTurn();
+		AssertInt(reinforcement.Tile.Id).IsEqual(spawn.Id);
+		AssertInt(reinforcement.ActionsRemaining).IsEqual(0);
+		AssertInt(fight.Friendly.Hp).IsEqual(7);
+		AssertInt(fight.EnemyUnits.Count()).IsEqual(2);
+		AssertBool(fight.FinishEnemyTurn() is null).IsTrue();
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(2);
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		AssertBool(fight.FinishEnemyTurn() is null).IsTrue();
+		AssertInt(fight.EnemyUnits.Count()).IsEqual(2);
+		AssertInt(fight.Friendly.Hp).IsEqual(1);
+	}
+
+	[TestCase]
+	public void UnitWithOnlyAnOccupiedExitCanStillMovePastIt()
+	{
+		var infantry = new Tile { Id = 0, NeighborIds = { 2 } };
+		var tank = new Tile { Id = 2, NeighborIds = { 3 } };
+		var destination = new Tile { Id = 3 };
+		var fight = CreateFight(infantry, new Tile { Id = 1 }, tank, destination);
+		var occupyingUnit = fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, tank);
+
+		AssertInt(fight.NextUnit().Id).IsEqual(fight.Friendly.Id);
+		AssertBool(fight.ClickTile(infantry.Id)).IsTrue();
+		AssertBool(fight.GetReachableTiles().ContainsKey(tank.Id)).IsFalse();
+		AssertInt(fight.GetMovementPath(destination.Id)[1].Id).IsEqual(tank.Id);
+		AssertBool(fight.ClickTile(destination.Id)).IsTrue();
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
+		AssertInt(fight.GetUnit(occupyingUnit.Id).Tile.Id).IsEqual(tank.Id);
+	}
+
+	[TestCase]
+	public void EnemyCanMoveThroughAReinforcementButCannotStopOnIt()
+	{
+		var friendly = new Tile { Id = 0 };
+		var enemy = new Tile { Id = 1 };
+		var spawn = new Tile { Id = 2 };
+		var destination = new Tile { Id = 3, NeighborIds = { 0 } };
+		var fight = CreateFight(friendly, enemy, spawn, destination);
+		fight.EnemyBase.Tile.NeighborIds.Add(spawn.Id);
+		fight.TryEndPlayerTurn();
+		fight.ResolveEnemyAttack();
+		var reinforcement = fight.FinishEnemyTurn();
+
+		enemy.NeighborIds.Add(spawn.Id);
+		spawn.NeighborIds.Add(destination.Id);
+		fight.TryEndPlayerTurn();
+		AssertBool(fight.MoveEnemy(out var previous)).IsTrue();
+		AssertInt(previous.Id).IsEqual(spawn.Id);
+		AssertInt(fight.Enemy.Tile.Id).IsEqual(destination.Id);
+		AssertInt(fight.GetUnit(reinforcement.Id).Tile.Id).IsEqual(spawn.Id);
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		AssertBool(fight.MoveEnemy(out _)).IsFalse();
+		AssertInt(fight.GetUnit(reinforcement.Id).Tile.Id).IsEqual(spawn.Id);
 	}
 
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles)

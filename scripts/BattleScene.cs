@@ -47,8 +47,8 @@ public partial class BattleScene : Node3D
 	private Label _tileIdentifier;
 	private int? _hoveredTileId;
 	private int? _previewTileId;
-	private enum Inspection { None, FriendlyUnit, EnemyInfantry, FriendlyBase, EnemyBase }
-	private Firefight.UnitKind _inspectedKind;
+	private enum Inspection { None, Unit, FriendlyBase, EnemyBase }
+	private int _inspectedUnitId;
 	private Inspection _inspection;
 
 	private BattleCamera _camera;
@@ -59,8 +59,7 @@ public partial class BattleScene : Node3D
 		new (Node3D, Basis, float, float, float)[ShipOrbits.Length];
 	private float _shipFadeProgress;
 	private Firefight _firefight;
-	private readonly Dictionary<Firefight.UnitKind, UnitPresenter> _friendly = new();
-	private UnitPresenter _enemy;
+	private readonly Dictionary<int, UnitPresenter> _units = new();
 	private Node3D _friendlyBase;
 	private Node3D _enemyBase;
 	private Control _unitCard;
@@ -69,6 +68,7 @@ public partial class BattleScene : Node3D
 	private Label _turnLabel;
 	private Button _endTurnButton;
 	private Button _waitButton;
+	private Button _produceButton;
 	private Button _bombardmentButton;
 	private Label _bombardmentStatus;
 	private bool _targetingBombardment;
@@ -80,14 +80,19 @@ public partial class BattleScene : Node3D
 	{
 		var tiles = Hexasphere.Create(PlanetFrequency, PlanetRadius);
 		var pentagon = tiles.First(tile => tile.IsPentagon);
-		var friendlyTile = tiles[pentagon.NeighborIds[0]];
-		var enemyTile = tiles[pentagon.NeighborIds.First(id => friendlyTile.NeighborIds.Contains(id))];
-		var startingView = (pentagon.SurfaceNormal + friendlyTile.SurfaceNormal + enemyTile.SurfaceNormal).Normalized();
-		PlanetTerrain.Assign(tiles, startingView, pentagon, friendlyTile, enemyTile);
-		var friendlyBaseTile = FindFriendlyBaseTile(tiles, startingView, friendlyTile, enemyTile);
+		var openingTile = tiles[pentagon.NeighborIds[0]];
+		var enemyTile = tiles[pentagon.NeighborIds.First(id => openingTile.NeighborIds.Contains(id))];
+		var terrainDirection = (pentagon.SurfaceNormal + openingTile.SurfaceNormal + enemyTile.SurfaceNormal).Normalized();
+		PlanetTerrain.Assign(tiles, terrainDirection, pentagon, openingTile, enemyTile);
+		var friendlyBaseTile = FindFriendlyBaseTile(tiles, terrainDirection, openingTile, enemyTile);
+		var deployment = friendlyBaseTile.NeighborIds.Select(id => tiles[id])
+			.Where(tile => tile.IsPassable && tile != enemyTile && tile.Id != EnemyBaseTileId)
+			.OrderBy(tile => tile.Id).Take(3).ToArray();
+		var friendlyTile = deployment[0];
 		_firefight = new Firefight(friendlyTile, enemyTile, tiles.ToDictionary(tile => tile.Id),
 			friendlyBaseTile, tiles[EnemyBaseTileId]);
 		_camera = GetNode<BattleCamera>("Camera3D");
+		var startingView = deployment.Aggregate(friendlyBaseTile.SurfaceNormal, (view, tile) => view + tile.SurfaceNormal);
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
 		_camera.SurfaceClicked += QueueTileClick;
 		GetWindow().MouseExited += OnPointerExited;
@@ -102,13 +107,10 @@ public partial class BattleScene : Node3D
 			view.Setup(tile);
 			_tileViews.Add(tile.Id, view);
 		}
-		_friendly.Add(Firefight.UnitKind.Infantry, new UnitPresenter(InfantryScene, _tileViews[friendlyTile.Id], true));
-		var supportTiles = tiles.Where(tile => tile.IsPassable && tile != pentagon && tile != friendlyTile && tile != enemyTile
-				&& tile != friendlyBaseTile && tile.Id != EnemyBaseTileId)
-			.OrderByDescending(tile => tile.SurfaceNormal.Dot(friendlyTile.SurfaceNormal)).Take(2).ToArray();
-		AddSupportUnit(Firefight.UnitKind.FieldGun, supportTiles[0], FieldGunScene, "FieldGun", new Vector3(0.82f, 0.62f, 1.48f));
-		AddSupportUnit(Firefight.UnitKind.MediumTank, supportTiles[1], MediumTankScene, "MediumTank", new Vector3(1f, 0.72f, 1.58f));
-		_enemy = new UnitPresenter(InfantryScene, _tileViews[enemyTile.Id], _firefight.Enemy.IsFriendly);
+		AddInfantryPresenter(_firefight.Friendly);
+		AddSupportUnit(Firefight.UnitKind.FieldGun, deployment[1], FieldGunScene, "FieldGun", new Vector3(0.82f, 0.62f, 1.48f));
+		AddSupportUnit(Firefight.UnitKind.MediumTank, deployment[2], MediumTankScene, "MediumTank", new Vector3(1f, 0.72f, 1.58f));
+		AddInfantryPresenter(_firefight.Enemy);
 		_friendlyBase = AddBase(_firefight.FriendlyBase.Tile, "FriendlyBase");
 		_enemyBase = AddBase(_firefight.EnemyBase.Tile, "EnemyBase");
 		_enemyBase.GetNode<MeshInstance3D>("FactionStripe").MaterialOverride =
@@ -122,6 +124,7 @@ public partial class BattleScene : Node3D
 		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
 		_waitButton = GetNode<Button>("BattleHud/WaitButton");
+		_produceButton = _unitCard.GetNode<Button>("Details/ProduceButton");
 		var fleetAbilities = GetNode<Control>("BattleHud/FleetAbilities");
 		_bombardmentButton = fleetAbilities.GetNode<Button>("Abilities/BombardmentButton");
 		_bombardmentStatus = fleetAbilities.GetNode<Label>("Abilities/BombardmentStatus");
@@ -130,7 +133,8 @@ public partial class BattleScene : Node3D
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
 		_endTurnButton.Pressed += OnTurnButtonPressed;
 		_waitButton.Pressed += OnWaitPressed;
-		SelectNextUnit();
+		_produceButton.Pressed += OnProducePressed;
+		SelectNextOrder();
 		Refresh();
 	}
 
@@ -185,8 +189,25 @@ public partial class BattleScene : Node3D
 
 	private void AddSupportUnit(Firefight.UnitKind kind, Tile tile, PackedScene model, string name, Vector3 bounds)
 	{
-		_firefight.AddFriendlyUnit(kind, tile);
-		_friendly.Add(kind, new UnitPresenter(model, _tileViews[tile.Id], name, bounds));
+		var unit = _firefight.AddFriendlyUnit(kind, tile);
+		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[tile.Id], name, bounds));
+	}
+
+	private void AddInfantryPresenter(Firefight.Unit unit) =>
+		_units.Add(unit.Id, new UnitPresenter(InfantryScene, _tileViews[unit.Tile.Id], unit.IsFriendly));
+
+	private void OnProducePressed()
+	{
+		if (_targetingBombardment || _bombardmentIncoming)
+			return;
+
+		var unit = _firefight.ProduceInfantry();
+		if (unit is not null)
+		{
+			AddInfantryPresenter(unit);
+			SelectNextOrder();
+		}
+		Refresh();
 	}
 
 	private static Tile FindFriendlyBaseTile(IReadOnlyList<Tile> tiles, Vector3 startingView, Tile friendlyTile, Tile enemyTile)
@@ -463,22 +484,19 @@ public partial class BattleScene : Node3D
 		int tileId = tile.Data.Id;
 		var baseInspection = _firefight.EnemyBase.Hp > 0 && tileId == _firefight.EnemyBase.Tile.Id ? Inspection.EnemyBase
 			: _firefight.FriendlyBase.Hp > 0 && tileId == _firefight.FriendlyBase.Tile.Id ? Inspection.FriendlyBase : Inspection.None;
-		var friendly = _firefight.FriendlyUnits.FirstOrDefault(unit => unit.IsAlive && unit.Tile.Id == tileId);
-		var inspection = friendly is not null ? Inspection.FriendlyUnit
-			: _firefight.Enemy.IsAlive && tileId == _firefight.Enemy.Tile.Id ? Inspection.EnemyInfantry
-			: baseInspection;
+		var unit = _firefight.FriendlyUnits.Concat(_firefight.EnemyUnits)
+			.FirstOrDefault(unit => unit.IsAlive && unit.Tile.Id == tileId);
+		var inspection = unit is not null ? Inspection.Unit : baseInspection;
 		if (inspection == Inspection.None)
 			return;
 
 		_inspection = inspection;
-		if (friendly is null)
-			_firefight.DeselectFriendly();
+		if (unit is not null)
+			_inspectedUnitId = unit.Id;
+		if (unit is { IsFriendly: true } && !_bombardmentIncoming)
+			_firefight.ClickTile(tileId);
 		else
-		{
-			_inspectedKind = friendly.Kind;
-			if (!_bombardmentIncoming)
-				_firefight.ClickTile(tileId);
-		}
+			_firefight.DeselectFriendly();
 		Refresh();
 	}
 
@@ -491,37 +509,52 @@ public partial class BattleScene : Node3D
 			return;
 
 		if (arrivalFrom is not null)
-			_friendly[unit.Kind].MoveTo(tile, arrivalFrom.Center);
+			_units[unit.Id].MoveTo(tile, arrivalFrom.Center);
 		else
 			ShowShot(unit, tile.Data);
 		if (!_firefight.HasOrders(_firefight.SelectedUnit))
 		{
 			_firefight.DeselectFriendly();
-			SelectNextUnit(unit.Kind);
+			SelectNextOrder(unit.Id);
 		}
 		Refresh();
 	}
 
 	private void OnWaitPressed()
 	{
-		if (_targetingBombardment || _bombardmentIncoming || !_firefight.HasOrders(_firefight.SelectedUnit))
+		if (_targetingBombardment || _bombardmentIncoming)
 			return;
 
-		var kind = _firefight.SelectedUnit.Kind;
-		_firefight.WaitSelectedUnit();
-		SelectNextUnit(kind);
+		if (_inspection == Inspection.FriendlyBase && _firefight.HasProductionOrder)
+		{
+			_firefight.WaitForProduction();
+			SelectNextOrder();
+		}
+		else if (_firefight.HasOrders(_firefight.SelectedUnit))
+		{
+			int id = _firefight.SelectedUnit.Id;
+			_firefight.WaitSelectedUnit();
+			SelectNextOrder(id);
+		}
 		Refresh();
 	}
 
-	private bool SelectNextUnit(Firefight.UnitKind? after = null)
+	private bool SelectNextOrder(int? after = null)
 	{
 		var unit = _firefight.NextUnit(after);
+		if (_firefight.HasProductionOrder && (unit is null || after is int id && unit.Id <= id))
+		{
+			_firefight.DeselectFriendly();
+			_inspection = Inspection.FriendlyBase;
+			return true;
+		}
+
 		if (unit is null)
 			return false;
 
 		_firefight.ClickTile(unit.Tile.Id);
-		_inspection = Inspection.FriendlyUnit;
-		_inspectedKind = unit.Kind;
+		_inspection = Inspection.Unit;
+		_inspectedUnitId = unit.Id;
 		return true;
 	}
 
@@ -536,7 +569,7 @@ public partial class BattleScene : Node3D
 		if (_targetingBombardment || _bombardmentIncoming || !_firefight.CanEndTurn)
 			return;
 
-		if (SelectNextUnit(_firefight.SelectedUnit?.Kind))
+		if (SelectNextOrder(_firefight.SelectedUnit?.Id))
 		{
 			Refresh();
 			return;
@@ -546,21 +579,39 @@ public partial class BattleScene : Node3D
 			return;
 
 		Refresh();
+		PlayEnemyTurn();
+	}
+
+	private void PlayEnemyTurn()
+	{
+		var enemy = _firefight.ActingEnemy;
+		if (enemy is null || _firefight.Finished)
+		{
+			var produced = _firefight.FinishEnemyTurn();
+			if (produced is not null)
+				AddInfantryPresenter(produced);
+			SelectNextOrder();
+			Refresh();
+			return;
+		}
+
 		var turn = CreateTween();
-		turn.TweenInterval(0.65);
+		turn.TweenInterval(0.35);
 		turn.TweenCallback(Callable.From(() =>
 		{
+			if (_firefight.MoveEnemy(out var arrivalFrom))
+				_units[enemy.Id].MoveTo(_tileViews[_firefight.ActingEnemy.Tile.Id], arrivalFrom.Center);
+		}));
+		turn.TweenInterval(0.35);
+		turn.TweenCallback(Callable.From(() =>
+		{
+			var attacker = _firefight.ActingEnemy;
 			if (_firefight.ResolveEnemyAttack(out var target))
-				ShowShot(_firefight.Enemy, target);
+				ShowShot(attacker, target);
 			Refresh(hitTile: target);
 		}));
-		turn.TweenInterval(0.85);
-		turn.TweenCallback(Callable.From(() =>
-		{
-			_firefight.FinishEnemyTurn();
-			SelectNextUnit();
-			Refresh();
-		}));
+		turn.TweenInterval(0.45);
+		turn.TweenCallback(Callable.From(PlayEnemyTurn));
 	}
 
 	private static float ShotHeight(Firefight.Unit unit) => unit.Kind switch
@@ -572,7 +623,7 @@ public partial class BattleScene : Node3D
 
 	private void ShowShot(Firefight.Unit attacker, Tile target)
 	{
-		var shooter = attacker.IsFriendly ? _friendly[attacker.Kind] : _enemy;
+		var shooter = _units[attacker.Id];
 		shooter.Face(target.Center - attacker.Tile.Center);
 		_shotAudio.Play();
 
@@ -722,17 +773,19 @@ public partial class BattleScene : Node3D
 					status += "\nShot used";
 			}
 
-			_friendly[unit.Kind].Refresh(unit.IsAlive, status);
+			_units[unit.Id].Refresh(unit.IsAlive, status);
 		}
 
-		var enemyStatus = $"Enemy infantry\n{_firefight.Enemy.Hp} HP";
-		if (_firefight.EnemyIsTargetable)
-			enemyStatus += " · Right-click to fire";
-		else if (_firefight.FriendlyUnits.Any(unit => unit.ShotTarget == _firefight.Enemy.Tile) && !_firefight.IsEnemyTurn)
-			enemyStatus += " · Hit";
+		foreach (var enemy in _firefight.EnemyUnits)
+		{
+			var status = $"Enemy infantry\n{enemy.Hp} HP";
+			if (_firefight.ShotDamageAt(enemy.Tile.Id) > 0)
+				status += " · Right-click to fire";
+			else if (!_firefight.IsEnemyTurn && _firefight.FriendlyUnits.Any(unit => unit.ShotTarget == enemy.Tile))
+				status += " · Hit";
 
-		var enemy = _firefight.Enemy;
-		_enemy.Refresh(enemy.IsAlive, enemyStatus);
+			_units[enemy.Id].Refresh(enemy.IsAlive, status);
+		}
 		if (_friendlyBase is not null && _firefight.FriendlyBase.Hp == 0)
 		{
 			_friendlyBase.QueueFree();
@@ -753,11 +806,12 @@ public partial class BattleScene : Node3D
 			: _firefight.BombardmentUsed ? "Used this turn"
 			: $"{Firefight.BombardmentDamage} damage · Once per turn";
 		bool canGuide = !_targetingBombardment && !_bombardmentIncoming && _firefight.CanEndTurn;
-		bool hasNext = _firefight.NextUnit() is not null;
+		bool hasNext = _firefight.NextUnit() is not null || _firefight.HasProductionOrder;
 		_endTurnButton.Text = hasNext ? "Next Unit (Enter)" : "End Turn (Enter)";
 		_endTurnButton.Disabled = !canGuide;
 		_endTurnButton.Modulate = canGuide && !hasNext ? new Color("a9ebbf") : Colors.White;
-		_waitButton.Visible = canGuide && _firefight.HasOrders(_firefight.SelectedUnit);
+		_waitButton.Visible = canGuide && (_firefight.HasOrders(_firefight.SelectedUnit)
+			|| _inspection == Inspection.FriendlyBase && _firefight.HasProductionOrder);
 		_turnLabel.Text = _firefight.FriendlyBase.Hp == 0 ? "Defeat"
 			: _firefight.EnemyBase.Hp == 0 ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
@@ -766,14 +820,15 @@ public partial class BattleScene : Node3D
 
 	private void RefreshUnitCard()
 	{
+		_produceButton.Visible = _inspection == Inspection.FriendlyBase && _firefight.FriendlyBase.Hp > 0;
+		_produceButton.Disabled = _targetingBombardment || _bombardmentIncoming || !_firefight.CanProduceInfantry;
 		_unitCard.Visible = _inspection != Inspection.None;
 		if (!_unitCard.Visible)
 			return;
 
 		var (title, hp) = _inspection switch
 		{
-			Inspection.FriendlyUnit => FriendlyDetails(),
-			Inspection.EnemyInfantry => ("Enemy infantry", _firefight.Enemy.Hp),
+			Inspection.Unit => UnitDetails(),
 			Inspection.EnemyBase => ("Enemy base", _firefight.EnemyBase.Hp),
 			_ => ("Friendly base", _firefight.FriendlyBase.Hp)
 		};
@@ -787,9 +842,9 @@ public partial class BattleScene : Node3D
 		_unitCardHp.Text = $"{hp} HP";
 	}
 
-	private (string Name, int Hp) FriendlyDetails()
+	private (string Name, int Hp) UnitDetails()
 	{
-		var unit = _firefight.FriendlyUnits.First(unit => unit.Kind == _inspectedKind);
+		var unit = _firefight.GetUnit(_inspectedUnitId);
 		return (unit.Name, unit.Hp);
 	}
 

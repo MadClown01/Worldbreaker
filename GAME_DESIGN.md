@@ -6,7 +6,7 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 
 ## Immediate proof of concept
 
-- The fight starts with friendly and enemy infantry on adjacent tiles, one unit per tile. Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
+- Friendly units start on separate tiles adjacent to their base. Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
 - Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
 - Hovering over any tile shows its number. Hexagons and pentagons share one sequence starting at 0, assigned in planet generation order.
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.
@@ -15,12 +15,13 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - At turn start and when a unit finishes acting, the game selects the next unit with a legal order. Next Unit cycles through these units. Wait skips the selected unit for the rest of the cycle while preserving its AP for manual orders. When no units need orders, the button highlights End Turn for the player to confirm.
 - Press Space to wait with the selected unit. Press Enter to select the next unit or end the turn when End Turn is shown.
 - The player can fire at opposing units and bases up to one tile away with infantry, two with the medium tank, and three with the field gun. Hovering over a reachable tile previews its movement path. Hovering over a valid target previews the damage.
-- Oceans, mountains and both bases block infantry movement. Reachable highlights show paths around them.
-- Players can see whose turn it is and whether their infantry has used its shot. Shots deal 3 damage. The enemy fires once per turn, prioritising adjacent units over the base.
+- Units can move through tiles occupied by other units, with one unit per destination tile. Oceans, mountains and both bases block movement.
+- Players can see whose turn it is and whether their infantry has used its shot. Shots deal 3 damage. Enemy infantry pursue the closest reachable friendly unit by distance to a firing position, breaking ties by lower HP and then tile number. They spend up to 2 AP moving and fire once if they have AP left and their target is in range. If no unit is reachable, they can fire at an adjacent friendly base.
 - Orbital Bombardment targets one tile per player turn and deals 7 damage to infantry and bases on that tile. Players can see whether the ability is ready, targeting, or used.
 - Press 1 to select or cancel Orbital Bombardment. Press 0 to enable unlimited fleet ability uses for the current battle.
 - The enemy base is on tile 30. Left-clicking a unit or either base shows its name and current HP. Selecting enemy infantry or either base clears any active orders. Escape clears the selection. Units that reach zero HP are removed from the board.
 - Destroying the enemy base wins the battle. Losing the friendly base ends it in defeat. Each base starts with 20 HP. The turn indicator shows the result when a base reaches zero HP.
+- The friendly base joins the order rotation when it can produce. Choose Produce Infantry or Wait. Waiting skips the base in the rotation, and the player can still select it manually to produce. Each base can produce one squad per turn on a passable, unoccupied adjacent tile. The enemy base tries at the end of its turn. New squads start with 0 AP and can act on their side’s next turn.
 
 ## Later gameplay
 

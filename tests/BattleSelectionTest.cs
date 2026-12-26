@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
@@ -59,14 +60,20 @@ public class BattleSelectionTest
 		var startingView = camera.GlobalPosition - scene.GlobalPosition;
 		var friendly = scene.GetNode<TileView>("Area3D");
 		var enemy = scene.GetNode<TileView>("EnemyTile");
-		var destination = scene.GetNode<TileView>("Tile_0");
+		var friendlyBase = (TileView)scene.FindChild("FriendlyBase", owned: false).GetParent();
+		var deployment = new[] { friendly }.Concat(new[] { "FieldGun", "MediumTank" }
+			.Select(name => (TileView)scene.FindChild(name, owned: false).GetParent())).ToArray();
+		AssertInt(deployment.Select(tile => tile.Data.Id).Distinct().Count()).IsEqual(3);
+		AssertBool(deployment.All(tile => tile.Data.IsPassable && friendlyBase.Data.NeighborIds.Contains(tile.Data.Id))).IsTrue();
 		var card = scene.GetNode<Control>("BattleHud/UnitCard");
 		var tree = scene.GetTree();
 		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 
 		await ClickTile(camera, friendly);
+		var destination = scene.GetChildren().OfType<TileView>()
+			.First(tile => tile != friendly && tile.InputRayPickable && friendly.Data.NeighborIds.Contains(tile.Data.Id)
+				&& !deployment.Contains(tile));
 		AssertBool(destination.InputRayPickable).IsTrue();
-		AssertBool(enemy.InputRayPickable).IsTrue();
 
 		if (baseName.Length > 0)
 		{
@@ -78,6 +85,7 @@ public class BattleSelectionTest
 		}
 		else
 		{
+			camera.FocusOn(scene.GlobalPosition, enemy.GlobalBasis * enemy.Data.SurfaceNormal);
 			await ClickTile(camera, enemy);
 		}
 
@@ -88,12 +96,10 @@ public class BattleSelectionTest
 		AssertBool(enemy.InputRayPickable).IsFalse();
 
 		camera.FocusOn(scene.GlobalPosition, startingView);
-		await ClickTile(camera, enemy, MouseButton.Right);
-		await ClickTile(camera, enemy);
-		AssertString(card.GetNode<Label>("Details/Health").Text).IsEqual("10 HP");
+		await ClickTile(camera, destination, MouseButton.Right);
+		AssertBool(friendly.HasNode("InfantrySquad")).IsTrue();
 		await ClickTile(camera, friendly);
 		AssertBool(destination.InputRayPickable).IsTrue();
-		AssertBool(enemy.InputRayPickable).IsTrue();
 	}
 
 	private static Task ClickTile(BattleCamera camera, TileView tile, MouseButton button = MouseButton.Left) =>

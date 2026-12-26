@@ -235,6 +235,11 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.71, 0.77, 0.84, 1)
 theme_override_font_sizes/font_size = 16
 
+[node name="ProduceButton" type="Button" parent="BattleHud/UnitCard/Details"]
+visible = false
+layout_mode = 2
+text = "Produce Infantry"
+
 [node name="FleetAbilities" type="PanelContainer" parent="BattleHud"]
 anchor_left = 1.0
 anchor_right = 1.0
