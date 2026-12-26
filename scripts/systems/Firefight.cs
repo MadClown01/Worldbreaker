@@ -30,6 +30,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		&& Friendly.Tile.NeighborIds.Contains(Enemy.Tile.Id);
 	public int ExpectedShotDamage => EnemyIsTargetable ? Math.Min(ShotDamage, Enemy.Hp) : 0;
 
+	public void DeselectFriendly() => FriendlySelected = false;
+
 	public bool ClickTile(int tileId)
 	{
 		if (!CanSelectFriendly)

@@ -9,6 +9,31 @@ namespace Worldbreaker.Tests;
 public class FirefightTest
 {
 	[TestCase]
+	public void DeselectingInfantryClearsOrdersAndPreservesActionPoints()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
+		var destination = new Tile { Id = 2, NeighborIds = { 0 } };
+		var fight = CreateFight(friendly, enemy, destination);
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertBool(fight.EnemyIsTargetable).IsTrue();
+		AssertInt(fight.GetMovementPath(destination.Id).Count).IsEqual(2);
+		int actionsBefore = fight.ActionsRemaining;
+
+		fight.DeselectFriendly();
+
+		AssertBool(fight.FriendlySelected).IsFalse();
+		AssertInt(fight.ExpectedShotDamage).IsEqual(0);
+		AssertInt(fight.GetMovementPath(destination.Id).Count).IsEqual(0);
+		AssertBool(fight.ClickTile(destination.Id)).IsFalse();
+		AssertBool(fight.ClickTile(enemy.Id)).IsFalse();
+		AssertInt(fight.ActionsRemaining).IsEqual(actionsBefore);
+		AssertInt(fight.Enemy.Hp).IsEqual(10);
+		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
+		AssertBool(fight.EnemyIsTargetable).IsTrue();
+	}
+
+	[TestCase]
 	public void EachSideCanShootOncePerTurn()
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };

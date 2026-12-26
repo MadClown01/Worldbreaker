@@ -211,7 +211,13 @@ public partial class BattleScene : Node3D
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
-		if (@event.IsActionPressed("fleet_unlimited"))
+		if (@event.IsActionPressed("ui_cancel"))
+		{
+			_firefight.DeselectFriendly();
+			_inspection = Inspection.None;
+			Refresh();
+		}
+		else if (@event.IsActionPressed("fleet_unlimited"))
 		{
 			_firefight.EnableUnlimitedFleetAbilities();
 			Refresh();
@@ -398,15 +404,20 @@ public partial class BattleScene : Node3D
 		}
 
 		int tileId = tile.Data.Id;
-		_inspection = hitBase ? Inspection.FriendlyBase
+		var inspection = hitBase ? Inspection.FriendlyBase
 			: _firefight.Friendly.IsAlive && tileId == _firefight.Friendly.Tile.Id ? Inspection.FriendlyInfantry
 			: _firefight.Enemy.IsAlive && tileId == _firefight.Enemy.Tile.Id ? Inspection.EnemyInfantry
 			: tile == _baseTileView ? Inspection.FriendlyBase
-			: _inspection;
-		if (!hitBase && !_bombardmentIncoming && tileId == _firefight.Friendly.Tile.Id && _firefight.ClickTile(tileId))
-			Refresh();
-		else
-			RefreshUnitCard();
+			: Inspection.None;
+		if (inspection == Inspection.None)
+			return;
+
+		_inspection = inspection;
+		if (inspection != Inspection.FriendlyInfantry)
+			_firefight.DeselectFriendly();
+		else if (!_bombardmentIncoming)
+			_firefight.ClickTile(tileId);
+		Refresh();
 	}
 
 	private void OnTileOrdered(TileView tile, bool hitBase)
