@@ -24,6 +24,7 @@ public partial class BattleScene : Node3D
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
+	private const int FriendlyBaseTileId = 34;
 	private const int EnemyBaseTileId = 30;
 	private const float ShipFadeDuration = 0.35f;
 	private const float ShipOrbitSpeed = 0.022f;
@@ -90,7 +91,7 @@ public partial class BattleScene : Node3D
 		var enemyTile = tiles[pentagon.NeighborIds.First(id => openingTile.NeighborIds.Contains(id))];
 		var terrainDirection = (pentagon.SurfaceNormal + openingTile.SurfaceNormal + enemyTile.SurfaceNormal).Normalized();
 		PlanetTerrain.Assign(tiles, terrainDirection, pentagon, openingTile, enemyTile);
-		var friendlyBaseTile = FindFriendlyBaseTile(tiles, terrainDirection, openingTile, enemyTile);
+		var friendlyBaseTile = tiles[FriendlyBaseTileId];
 		var deployment = friendlyBaseTile.NeighborIds.Select(id => tiles[id])
 			.Where(tile => tile.IsPassable && tile != enemyTile && tile.Id != EnemyBaseTileId)
 			.OrderBy(tile => tile.Id).Take(3).ToArray();
@@ -268,17 +269,6 @@ public partial class BattleScene : Node3D
 			SelectNextOrder();
 		}
 		Refresh();
-	}
-
-	private static Tile FindFriendlyBaseTile(IReadOnlyList<Tile> tiles, Vector3 startingView, Tile friendlyTile, Tile enemyTile)
-	{
-		float startingLongitude = Mathf.Atan2(startingView.X, startingView.Z);
-		return tiles
-			.Where(tile => tile.Terrain == TerrainType.Grass && tile != friendlyTile && tile != enemyTile
-				&& tile.Id != EnemyBaseTileId
-				&& tile.NeighborIds.Any(id => tiles[id].Terrain == TerrainType.Ocean))
-			.MaxBy(tile => Mathf.Wrap(Mathf.Atan2(tile.SurfaceNormal.X, tile.SurfaceNormal.Z) - startingLongitude,
-				-Mathf.Pi, Mathf.Pi));
 	}
 
 	private Node3D AddBase(Tile baseTile, Inspection inspection)

@@ -243,6 +243,8 @@ public class BattleSelectionTest
 		var friendly = scene.GetNode<TileView>("Area3D");
 		var enemy = scene.GetNode<TileView>("EnemyTile");
 		var friendlyBase = (TileView)scene.FindChild("FriendlyBase", owned: false).GetParent();
+		AssertInt(friendlyBase.Data.Id).IsEqual(34);
+		AssertBool(friendlyBase.Data.IsPassable).IsTrue();
 		var deployment = new[] { friendly }.Concat(new[] { "FieldGun", "MediumTank" }
 			.Select(name => (TileView)scene.FindChild(name, owned: false).GetParent())).ToArray();
 		AssertInt(deployment.Select(tile => tile.Data.Id).Distinct().Count()).IsEqual(3);

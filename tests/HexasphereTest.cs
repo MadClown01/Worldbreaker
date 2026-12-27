@@ -83,7 +83,7 @@ public class HexasphereTest
 	}
 
 	[TestCase]
-	public void TerrainCoversHalfThePlanetWithOceanAndKeepsTheOpeningOnLand()
+	public void TerrainPlacesFixedMountainsAndCityAndKeepsTheOpeningOnLand()
 	{
 		var tiles = Hexasphere.Create(3, 6f);
 		var pentagon = tiles.First(tile => tile.IsPentagon);
@@ -93,9 +93,17 @@ public class HexasphereTest
 		PlanetTerrain.Assign(tiles, startingView, pentagon, friendly, enemy);
 
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ocean)).IsEqual(46);
+		foreach (int id in new[] { 58, 60, 85 })
+			AssertBool(tiles[id].Terrain == TerrainType.Ocean).IsTrue();
+
 		AssertInt(tiles.Single(tile => tile.Terrain == TerrainType.City).Id).IsEqual(62);
 		AssertBool(tiles[62].IsPassable).IsTrue();
-		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Mountain)).IsEqual(8);
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Mountain)).IsEqual(11);
+		foreach (int id in new[] { 36, 84, 91 })
+		{
+			AssertBool(tiles[id].Terrain == TerrainType.Mountain).IsTrue();
+			AssertBool(tiles[id].IsPassable).IsFalse();
+		}
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ice && tile.SurfaceNormal.Y > 0)).IsEqual(4);
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ice && tile.SurfaceNormal.Y < 0)).IsEqual(4);
 		foreach (var tile in new[] { pentagon, friendly, enemy })

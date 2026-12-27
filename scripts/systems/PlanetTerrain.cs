@@ -6,7 +6,8 @@ namespace Worldbreaker.Systems;
 
 internal static class PlanetTerrain
 {
-	private const int MountainCount = 8;
+	private const int GeneratedMountainCount = 8;
+	private static readonly int[] FixedMountainIds = [36, 84, 91];
 	private const int CityTileId = 62;
 	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
 
@@ -28,14 +29,20 @@ internal static class PlanetTerrain
 			.ThenBy(entry => entry.Tile.Id)
 			.ToArray();
 
-		// Rank the continuous field rather than using a height cutoff, so the ocean covers half the board.
+		// Generate half the board as ocean before applying fixed mountain overrides.
 		foreach (var entry in terrainCandidates.Take(tiles.Count / 2))
 			entry.Tile.Terrain = TerrainType.Ocean;
 
 		foreach (var entry in terrainCandidates.Skip(tiles.Count / 2)
 			.OrderBy(entry => Mathf.Abs(entry.Tile.SurfaceNormal.Dot(ridgeNormal)) - 0.25f * entry.Elevation)
-			.Take(MountainCount))
+			.Take(GeneratedMountainCount))
 			entry.Tile.Terrain = TerrainType.Mountain;
+
+		foreach (int id in FixedMountainIds)
+		{
+			if (id < tiles.Count)
+				tiles[id].Terrain = TerrainType.Mountain;
+		}
 	}
 
 	private static float Elevation(Vector3 normal, Vector3 continentCenter) =>
