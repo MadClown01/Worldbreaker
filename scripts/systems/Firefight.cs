@@ -9,7 +9,6 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 {
 	public const int BombardmentDamage = 7;
 
-	private const int ShotDamage = 3;
 	public const int UnitMaxHp = 10;
 	public const int ActionsPerTurn = 2;
 
@@ -60,15 +59,15 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (!CanEndTurn || _friendlyProduced)
 			return null;
 
-		var unit = ProduceInfantryAt(FriendlyBase, friendly: true);
+		var unit = ProduceAt(FriendlyBase, UnitKind.Infantry);
 		_friendlyProduced = unit is not null;
 		return unit;
 	}
 
-	private Unit ProduceInfantryAt(Base basis, bool friendly)
+	private Unit ProduceAt(Base basis, UnitKind kind)
 	{
 		var tile = FindSpawnTile(basis);
-		return tile is null ? null : AddUnit(tile, friendly, UnitKind.Infantry, actionsRemaining: 0);
+		return tile is null ? null : AddUnit(tile, basis == FriendlyBase, kind, actionsRemaining: 0);
 	}
 
 	private Tile FindSpawnTile(Base basis)
@@ -101,7 +100,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			return 0;
 
 		int hp = tileId == EnemyBase.Tile.Id ? EnemyBase.Hp : EnemyAt(tileId)?.Hp ?? 0;
-		return hp > 0 && IsInRange(unit, tileId) ? Math.Min(ShotDamage, hp) : 0;
+		return hp > 0 && IsInRange(unit, tileId) ? Math.Min(unit.Damage, hp) : 0;
 	}
 
 	public bool HasOrders(Unit unit) => CanOrder(unit)
@@ -358,24 +357,31 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			return false;
 
 		target = _enemyShotTarget;
+		int damage = _units[enemyId].Damage;
 		_units[enemyId] = _units[enemyId] with { ActionsRemaining = 0 };
 		if (target == FriendlyBase.Tile)
-			FriendlyBase = FriendlyBase.TakeDamage(ShotDamage);
+			FriendlyBase = FriendlyBase.TakeDamage(damage);
 		else
 		{
 			var victim = FriendlyUnits.First(unit => unit.IsAlive && unit.Tile == _enemyShotTarget);
-			_units[victim.Id] = ApplyDamage(victim, ShotDamage);
+			_units[victim.Id] = ApplyDamage(victim, damage);
 		}
 		return true;
 	}
 
-	public Unit FinishEnemyTurn()
+	public IReadOnlyList<Unit> FinishEnemyTurn()
 	{
 		if (!IsEnemyTurn || (_phase != Phase.EnemyRecovering && !Finished))
-			return null;
+			return [];
 
 		_enemyTurns.Clear();
-		var produced = Finished ? null : ProduceInfantryAt(EnemyBase, friendly: false);
+		var produced = new List<Unit>(2);
+		if (!Finished && ProduceAt(EnemyBase, UnitKind.Infantry) is Unit infantry)
+		{
+			produced.Add(infantry);
+			if (ProduceAt(EnemyBase, UnitKind.Militia) is Unit militia)
+				produced.Add(militia);
+		}
 
 		foreach (var unit in FriendlyUnits.Where(unit => unit.IsAlive).ToArray())
 			_units[unit.Id] = unit with { ActionsRemaining = ActionsPerTurn, ShotTarget = null };
@@ -396,16 +402,18 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		public Base TakeDamage(int damage) => this with { Hp = Math.Max(0, Hp - damage) };
 	}
 
-	public enum UnitKind { Infantry, FieldGun, MediumTank }
+	public enum UnitKind { Infantry, FieldGun, MediumTank, Militia }
 
 	public sealed record Unit(Tile Tile, bool IsFriendly, int Hp = UnitMaxHp, UnitKind Kind = UnitKind.Infantry, int Id = 0)
 	{
 		public int ActionsRemaining { get; init; } = ActionsPerTurn;
 		public Tile ShotTarget { get; init; }
 		public bool IsAlive => Hp > 0;
+		public int Damage => Kind == UnitKind.Militia ? 2 : 3;
 		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank => 2, _ => 1 };
 		public string Name => Kind switch
 		{
+			UnitKind.Militia => "Militia",
 			UnitKind.FieldGun => "Field gun",
 			UnitKind.MediumTank => "Medium tank",
 			_ => IsFriendly ? "Friendly infantry" : "Enemy infantry"

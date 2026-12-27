@@ -50,6 +50,30 @@ public class BattleSelectionTest
 		AssertBool(recruit.Display.Friendly && !recruit.Display.Ready && !recruit.Display.Fired).IsTrue();
 	});
 
+	[TestCase]
+	public async Task EnemyTurnAddsInfantryAndMilitiaToTheBoard() => await WithBattle(async scene =>
+	{
+		var hud = scene.GetNode<CanvasLayer>("BattleHud");
+		var badges = hud.GetNode<Control>("UnitBadges");
+		var wait = hud.GetNode<Button>("WaitButton");
+		for (int i = 0; i < 4 && wait.Visible; i++)
+			wait.EmitSignal(BaseButton.SignalName.Pressed);
+		hud.GetNode<Button>("EndTurnButton").EmitSignal(BaseButton.SignalName.Pressed);
+
+		var tree = scene.GetTree();
+		for (int i = 0; i < 30 && badges.GetChildCount() < 6; i++)
+			await tree.ToSignal(tree.CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+
+		var enemies = badges.GetChildren().OfType<UnitBadge>().Where(b => !b.Display.Friendly);
+		AssertInt(enemies.Count(b => b.Display.Kind == Firefight.UnitKind.Infantry)).IsEqual(2);
+		var militia = enemies.Single(b => b.Display.Kind == Firefight.UnitKind.Militia);
+		AssertBool(militia.Militia is not null).IsTrue();
+		var workers = scene.FindChildren("Soldier*", "Node3D", owned: false)
+			.Where(node => node.SceneFilePath == "res://assets/militia.glb").ToArray();
+		AssertInt(workers.Length).IsEqual(5);
+		AssertBool(workers.All(worker => worker.GetNode<MeshInstance3D>("Rifleman").GetSurfaceOverrideMaterial(1) is not null)).IsTrue();
+	});
+
 	private static async Task WithBattle(Func<Node3D, Task> check)
 	{
 		// GdUnit invokes C# tests on a worker thread. Scene and viewport operations need the main thread.

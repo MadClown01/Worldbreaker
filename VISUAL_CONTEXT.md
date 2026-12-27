@@ -4,35 +4,54 @@ Visual direction for units, fleets and the battlefield. See [Game pillars](GAME_
 
 ## Art direction
 
+Worldbreaker depicts planetary conquest as industrialised horror. From orbit, the player unleashes weapons of disturbing sophistication against inhabited worlds. Wielding that power should feel exhilarating. Seeing what a single order does to the people below should make the player uneasy about giving the next one.
+
+The central image is the beauty of the weapon and the ugliness of what it does. Smooth black armour flows into exposed ribs and tendons. Guns open like living organs. Vast warships move with the deliberate grace of deep-sea predators. Even from orbit, the violence on the ground should feel raw and personal.
+
+## Artistic influences
+
+- **H.R. Giger — weapons.** Give machinery a cold, predatory elegance. Let anatomy shape how each weapon fits together and moves. Keep surfaces slick and immaculately maintained. Avoid Gothic ornament, religious symbols and heavy weathering.
+- **John Blanche — imagery.** Use dramatic composition, stark contrasts and raw, expressive depictions of human suffering to show the consequences of an attack.
+- **George Orwell — institutions.** Let calm administrative language trivialise the horror the player inflicts.
+
+## Visual design
+
+- **Faction symmetry.** Invaders and rebels share the same military designs, materials and movement. Distinguish them through markings and colour. Convey the imbalance of power through the scale of orbital weapons against the world below.
 - **Overhead view.** The battle camera looks down onto the globe. Judge ground models from above at gameplay zoom first. Players should be able to identify the unit, its facing and its faction from the silhouette and upper surfaces.
 - **Tanks and artillery.** Mix low, sleek armour with tall siege machines.
 - **Tone.** Aim for 80% serious military design and 20% absurdity.
 
 ### Infantry
 
-Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-proportions.png) as the primary modelling reference. Combine the masked siege infantry of the Death Korps of Krieg with H.R. Giger’s biomechanical forms.
+Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-proportions.png) as the primary modelling reference. Combine masked siege infantry with biomechanical forms.
 
 - **Formation.** Place five soldiers in a firing line on one hex.
 - **Silhouette.** Pair long, tailored black greatcoats with flared steel helmets, broad shoulder plates and heavy boots.
 - **Proportions.** Slightly exaggerate helmets, goggles, hands and boots to keep the figures readable at gameplay zoom.
 - **Equipment.** Give each soldier a round-lensed gas mask, ribbed breathing tubes, ribcage armour and a compact military backpack.
-- **Materials.** Use restrained painted edge highlights to distinguish black wool, dark leather and weathered gunmetal.
+- **Materials.** Use restrained painted edge highlights to distinguish black wool, dark leather and smooth gunmetal.
 - **Faction cues.** Both sides wear the same kit. Use helmet stripes and shoulder plates to identify factions, taking cues from *Company of Heroes*. Use blue for invaders and provisionally use red-orange for rebels.
+
+### Rebel militia
+
+Use [Factory Worker](concept-art/rebel-militia-factory-worker-01.png) as the approved militia concept. [Model](assets/militia.glb) Keep the face hidden behind a welding hood. The leather apron and industrial prosthetics identify the worker’s trade, while the red-orange armband marks allegiance.
 
 ### Medium tank
 
 Use [04 Bastion × Harrow](concept-art/medium-tank-04-bastion-harrow.png) as the approved modelling reference. [Model](assets/medium_tank.glb) · [Prefab](prefabs/medium_tank.tscn)
 
 - **Silhouette.** Taper the armoured cheeks towards the long cannon and ribbed mantlet. Wrap the swept gill vents onto the turret shoulders so they remain visible from above.
-- **Materials.** Pick out the edges of weathered gunmetal and recess a narrow red visor beneath the brow.
+- **Materials.** Pick out the edges of satin gunmetal and recess a narrow red visor beneath the brow.
 - **Faction cues.** Carry twin blue invader stripes across the turret roof and side skirts so they read from above.
 
 ### Orbital fleet
 
-- **Silhouette.** Give Gothic battleships the profile of an orbital siege weapon. Long, aggressive, blade-like hulls and heavily armoured undersides should read clearly at orbit zoom.
-- **Materials.** Use weathered gunmetal, restrained accents of tarnished brass and recessed lighting.
+Use [01 Lancet](concept-art/orbital-01-lancet.png) as the approved reference for hull shape and materials. Move the guns from the belly shown in the concept to the flanks.
+
+- **Silhouette.** Taper a single blade-like hull to a needle bow. Frame the broadside gun ports with sweeping ribs that read clearly at orbit zoom.
+- **Materials.** Let narrow highlights trace the curves of seamless black armour. Recess cold lights deep between the ribs.
 - **Scale.** Tiny windows, repeated structural details and slow, deliberate movement convey enormous size. Use Super Star Destroyers as a reference for scale and presence.
-- **Motion.** Ships follow independent orbital paths with their bows pointing along their direction of travel and their guns facing the planet.
+- **Motion.** Ships follow independent orbits bow-first, keeping one flank towards the planet. Fire broadside from that flank while continuing along the orbit.
 
 ## Current prototypes
 
@@ -42,9 +61,22 @@ Use [04 Bastion × Harrow](concept-art/medium-tank-04-bastion-harrow.png) as the
 - **Orbital ships.** Overlapping steel plates enclose a low citadel and rows of brass-framed windows. Three blue drives sit aft. Amber flashes mark the guns facing the planet. [Spaceship prefab](prefabs/spaceship.tscn)
 - **Battlefield.** A thin blue glow outlines the tiled globe against distant stars. As the camera zooms in, the stars fade into a muted blue sky and haze softens distant terrain. [Battle scene](scenes/BattleScene.tscn)
 
+## Possible future direction — faction contrasts
+
+These contrasts are an idea for a future move away from faction symmetry. Keep both sides visually symmetric for now.
+
+| Invaders | Defenders |
+|---|---|
+| Obsidian, gunmetal, cold blue | Earth, ochre, blood red |
+| Smooth, continuous surfaces | Rough, fractured textures |
+| Deliberate, graceful movement | Frantic, desperate movement |
+| Unnatural anatomy | Recognisable humanity |
+| Mechanical precision | Visceral destruction |
+| Silence and restraint | Chaos and suffering |
+
 ## Open visual decisions
 
 - Which other vehicle roles get low or tall silhouettes.
 - Rebel highlight colour and markings.
-- Battleship ornament and weathering beyond the prototype.
+- How the fleet’s biomechanical weapons move as they prepare to fire.
 - Where to place the absurd details and which visual traits to avoid.

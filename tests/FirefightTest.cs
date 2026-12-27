@@ -570,18 +570,18 @@ public class FirefightTest
 
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
 		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
-		var reinforcement = fight.FinishEnemyTurn();
+		var reinforcement = fight.FinishEnemyTurn().Single();
 		AssertInt(reinforcement.Tile.Id).IsEqual(spawn.Id);
 		AssertInt(reinforcement.ActionsRemaining).IsEqual(0);
 		AssertInt(fight.Friendly.Hp).IsEqual(7);
 		AssertInt(fight.EnemyUnits.Count()).IsEqual(2);
-		AssertBool(fight.FinishEnemyTurn() is null).IsTrue();
+		AssertInt(fight.FinishEnemyTurn().Count).IsEqual(0);
 
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
 		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(2);
 		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
 		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
-		AssertBool(fight.FinishEnemyTurn() is null).IsTrue();
+		AssertInt(fight.FinishEnemyTurn().Count).IsEqual(0);
 		AssertInt(fight.EnemyUnits.Count()).IsEqual(2);
 		AssertInt(fight.Friendly.Hp).IsEqual(1);
 	}
@@ -615,7 +615,7 @@ public class FirefightTest
 		fight.EnemyBase.Tile.NeighborIds.Add(spawn.Id);
 		fight.TryEndPlayerTurn();
 		fight.ResolveEnemyAttack();
-		var reinforcement = fight.FinishEnemyTurn();
+		var reinforcement = fight.FinishEnemyTurn().Single();
 
 		enemy.NeighborIds.Add(spawn.Id);
 		spawn.NeighborIds.Add(destination.Id);
@@ -627,6 +627,34 @@ public class FirefightTest
 		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
 		AssertBool(fight.MoveEnemy(out _)).IsFalse();
 		AssertInt(fight.GetUnit(reinforcement.Id).Tile.Id).IsEqual(spawn.Id);
+	}
+
+	[TestCase(0)]
+	[TestCase(91)]
+	public void EnemyBaseProducesBothSquadsAndMilitiaFireNextTurn(int targetId)
+	{
+		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 },
+			new Tile { Id = 2 }, new Tile { Id = 3, NeighborIds = { targetId } },
+			new Tile { Id = 4 }, new Tile { Id = 5 });
+		fight.EnemyBase.Tile.NeighborIds.AddRange([2, 3, 4, 5]);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		var first = fight.FinishEnemyTurn();
+		AssertInt(first.Count).IsEqual(2);
+		AssertBool(first[0].Kind == Firefight.UnitKind.Infantry).IsTrue();
+		AssertBool(first[1].Kind == Firefight.UnitKind.Militia).IsTrue();
+		AssertInt(first[1].Range).IsEqual(1);
+		AssertInt(first[1].ActionsRemaining).IsEqual(0);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(targetId == 0 ? 8 : 10);
+		AssertInt(fight.FriendlyBase.Hp).IsEqual(targetId == 91 ? 18 : 20);
+		var second = fight.FinishEnemyTurn();
+		AssertBool(second.Select(unit => unit.Kind).SequenceEqual(first.Select(unit => unit.Kind))).IsTrue();
 	}
 
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles)

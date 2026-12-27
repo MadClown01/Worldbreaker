@@ -14,6 +14,7 @@ public partial class BattleScene : Node3D
 	[Export] public PackedScene SpaceshipScene { get; set; }
 	[Export] public PackedScene BaseBuildingScene { get; set; }
 	[Export] public PackedScene InfantryScene { get; set; }
+	[Export] public PackedScene MilitiaScene { get; set; }
 	[Export] public PackedScene FieldGunScene { get; set; }
 	[Export] public PackedScene MediumTankScene { get; set; }
 	[Export] public Material OrbitalTrailMaterial { get; set; }
@@ -111,10 +112,10 @@ public partial class BattleScene : Node3D
 			view.Setup(tile);
 			_tileViews.Add(tile.Id, view);
 		}
-		AddInfantryPresenter(_firefight.Friendly);
+		AddSquadPresenter(_firefight.Friendly);
 		AddSupportUnit(Firefight.UnitKind.FieldGun, deployment[1], FieldGunScene, "FieldGun", new Vector3(0.82f, 0.62f, 1.48f));
 		AddSupportUnit(Firefight.UnitKind.MediumTank, deployment[2], MediumTankScene, "MediumTank", new Vector3(1f, 0.72f, 1.58f));
-		AddInfantryPresenter(_firefight.Enemy);
+		AddSquadPresenter(_firefight.Enemy);
 		_friendlyBase = AddBase(_firefight.FriendlyBase.Tile, "FriendlyBase");
 		_enemyBase = AddBase(_firefight.EnemyBase.Tile, "EnemyBase");
 		_enemyBase.GetNode<MeshInstance3D>("FactionStripe").MaterialOverride =
@@ -228,8 +229,11 @@ public partial class BattleScene : Node3D
 		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[tile.Id], name, bounds, AddBadge(unit.Id)));
 	}
 
-	private void AddInfantryPresenter(Firefight.Unit unit) =>
-		_units.Add(unit.Id, new UnitPresenter(InfantryScene, _tileViews[unit.Tile.Id], unit.IsFriendly, AddBadge(unit.Id)));
+	private void AddSquadPresenter(Firefight.Unit unit)
+	{
+		var model = unit.Kind == Firefight.UnitKind.Militia ? MilitiaScene : InfantryScene;
+		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[unit.Tile.Id], unit.IsFriendly, AddBadge(unit.Id)));
+	}
 
 	private void OnProducePressed()
 	{
@@ -239,7 +243,7 @@ public partial class BattleScene : Node3D
 		var unit = _firefight.ProduceInfantry();
 		if (unit is not null)
 		{
-			AddInfantryPresenter(unit);
+			AddSquadPresenter(unit);
 			SelectNextOrder();
 		}
 		Refresh();
@@ -622,9 +626,8 @@ public partial class BattleScene : Node3D
 		var enemy = _firefight.ActingEnemy;
 		if (enemy is null || _firefight.Finished)
 		{
-			var produced = _firefight.FinishEnemyTurn();
-			if (produced is not null)
-				AddInfantryPresenter(produced);
+			foreach (var produced in _firefight.FinishEnemyTurn())
+				AddSquadPresenter(produced);
 			SelectNextOrder();
 			Refresh();
 			return;

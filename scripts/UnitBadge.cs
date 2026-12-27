@@ -6,6 +6,7 @@ namespace Worldbreaker;
 public partial class UnitBadge : Control
 {
 	[Export] public Texture2D Infantry { get; set; }
+	[Export] public Texture2D Militia { get; set; }
 	[Export] public Texture2D FieldGun { get; set; }
 	[Export] public Texture2D MediumTank { get; set; }
 
@@ -46,6 +47,7 @@ public partial class UnitBadge : Control
 
 		var icon = Display.Kind switch
 		{
+			Firefight.UnitKind.Militia => Militia,
 			Firefight.UnitKind.FieldGun => FieldGun,
 			Firefight.UnitKind.MediumTank => MediumTank,
 			_ => Infantry
