@@ -81,6 +81,7 @@ internal sealed class UnitPresenter
 	private void Attach(TileView tile)
 	{
 		tile.AddChild(_squad);
+		tile.SetOccupied(true);
 		_squad.Basis = new Basis(new Quaternion(Vector3.Up, tile.Data.SurfaceNormal));
 		PlaceOnTile();
 	}
@@ -88,7 +89,9 @@ internal sealed class UnitPresenter
 	public void MoveTo(TileView tile, Vector3 previousCenter)
 	{
 		_squad.Reparent(tile, keepGlobalTransform: false);
+		_tile.SetOccupied(false);
 		_tile = tile;
+		_tile.SetOccupied(true);
 		Face(tile.Data.Center - previousCenter);
 	}
 
@@ -130,6 +133,7 @@ internal sealed class UnitPresenter
 
 	public void RemoveUnit()
 	{
+		_tile.SetOccupied(false);
 		_squad.QueueFree();
 		Badge.QueueFree();
 	}

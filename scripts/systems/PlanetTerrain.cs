@@ -7,6 +7,7 @@ namespace Worldbreaker.Systems;
 internal static class PlanetTerrain
 {
 	private const int MountainCount = 8;
+	private const int CityTileId = 62;
 	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
 
 	public static void Assign(IReadOnlyList<Tile> tiles, Vector3 startingDirection, params Tile[] openingTiles)
@@ -17,6 +18,9 @@ internal static class PlanetTerrain
 
 		foreach (var tile in tiles)
 			tile.Terrain = Mathf.Abs(tile.SurfaceNormal.Y) >= PolarIceCutoff ? TerrainType.Ice : TerrainType.Grass;
+
+		if (tiles.Count > CityTileId)
+			tiles[CityTileId].Terrain = TerrainType.City;
 
 		var terrainCandidates = tiles.Where(tile => tile.Terrain == TerrainType.Grass && !opening.Contains(tile.Id))
 			.Select(tile => (Tile: tile, Elevation: Elevation(tile.SurfaceNormal, continentCenter)))

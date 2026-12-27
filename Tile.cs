@@ -14,6 +14,7 @@ namespace Worldbreaker.UI
 
 		private const float FaceScale = 0.965f;
 		private StandardMaterial3D _material;
+		private MeshInstance3D _cityCenter;
 
 		public void Setup(TileModel data)
 		{
@@ -21,6 +22,7 @@ namespace Worldbreaker.UI
 			float variation = (data.Id * 7 % 13) / 12f;
 			BaseColor = data.Terrain switch
 			{
+				TerrainType.City => new Color("536471"),
 				TerrainType.Ice => new Color(0.62f, 0.79f, 0.89f).Lerp(new Color(0.83f, 0.92f, 0.97f), variation),
 				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
 				TerrainType.Mountain => new Color(0.31f, 0.31f, 0.28f).Lerp(new Color(0.48f, 0.46f, 0.41f), variation),
@@ -53,6 +55,14 @@ namespace Worldbreaker.UI
 					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 				});
 			}
+			else if (data.Terrain == TerrainType.City)
+			{
+				var concrete = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.8f };
+				var (perimeter, center) = CityMesh.Build(data, FaceScale);
+				AddChild(new MeshInstance3D { Name = "CityPerimeter", Mesh = perimeter, MaterialOverride = concrete });
+				_cityCenter = new MeshInstance3D { Name = "CityCenter", Mesh = center, MaterialOverride = concrete };
+				AddChild(_cityCenter);
+			}
 			else if (data.Terrain == TerrainType.Mountain)
 			{
 				AddChild(new MeshInstance3D
@@ -66,6 +76,12 @@ namespace Worldbreaker.UI
 					}
 				});
 			}
+		}
+
+		public void SetOccupied(bool occupied)
+		{
+			if (_cityCenter != null)
+				_cityCenter.Visible = !occupied;
 		}
 
 		public void SetColor(Color color)

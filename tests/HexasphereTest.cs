@@ -93,6 +93,8 @@ public class HexasphereTest
 		PlanetTerrain.Assign(tiles, startingView, pentagon, friendly, enemy);
 
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ocean)).IsEqual(46);
+		AssertInt(tiles.Single(tile => tile.Terrain == TerrainType.City).Id).IsEqual(62);
+		AssertBool(tiles[62].IsPassable).IsTrue();
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Mountain)).IsEqual(8);
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ice && tile.SurfaceNormal.Y > 0)).IsEqual(4);
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ice && tile.SurfaceNormal.Y < 0)).IsEqual(4);
@@ -100,6 +102,37 @@ public class HexasphereTest
 		{
 			AssertBool(tile.IsPassable).IsTrue();
 			AssertBool(tile.NeighborIds.All(id => tiles[id].IsPassable)).IsTrue();
+		}
+	}
+
+	[TestCase]
+	public void OccupiedCityKeepsRoadsAndLowBuildingsClearOfTheTank()
+	{
+		var data = Hexasphere.Create(3, 6f)[62];
+		data.Terrain = TerrainType.City;
+		var tile = GD.Load<PackedScene>("res://prefabs/tile.tscn").Instantiate<UI.Tile>();
+		try
+		{
+			tile.Setup(data);
+			var center = tile.GetNode<MeshInstance3D>("CityCenter");
+			var perimeter = tile.GetNode<MeshInstance3D>("CityPerimeter");
+			AssertBool(center.Visible).IsTrue();
+			tile.SetOccupied(true);
+			AssertBool(center.Visible).IsFalse();
+			AssertBool(perimeter.Visible).IsTrue();
+			var tankRadius = new Vector2(1f, 1.58f).Length() / 2f;
+			foreach (var vertex in perimeter.Mesh.GetFaces())
+			{
+				var offset = vertex - data.Center;
+				if (offset.Dot(data.SurfaceNormal) > 0.01f)
+					AssertBool(offset.Slide(data.SurfaceNormal).Length() >= tankRadius).IsTrue();
+			}
+			tile.SetOccupied(false);
+			AssertBool(center.Visible).IsTrue();
+		}
+		finally
+		{
+			tile.Free();
 		}
 	}
 
