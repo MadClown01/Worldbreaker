@@ -12,15 +12,15 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class BattleSelectionTest
 {
-	[TestCase("", "Assault Infantry", "10 HP")]
+	[TestCase("", "Assault Infantry", "10 HP · 2/2 AP")]
 	[TestCase("FriendlyBase", "Base", "20 HP")]
 	[TestCase("EnemyBase", "Base", "20 HP")]
 	public async Task SelectingAnotherEntityClearsFriendlyOrders(string baseName, string title, string health) =>
 		await WithBattle(scene => CheckSelection(scene, baseName, title, health));
 
-	[TestCase("FieldGun", "Range 3 · Damage 3")]
-	[TestCase("MediumTank", "Range 2 · Damage 3")]
-	public async Task InspectingSupportUnitShowsItsCombatStats(string nodeName, string expectedStats) => await WithBattle(async scene =>
+	[TestCase("FieldGun", "Range 3 · Damage 3", "10 HP · 2/2 AP")]
+	[TestCase("MediumTank", "Range 2 · Damage 3", "20 HP · 3/3 AP")]
+	public async Task InspectingSupportUnitShowsItsCombatStats(string nodeName, string expectedStats, string expectedHealthAndAp) => await WithBattle(async scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
 		var model = (Node3D)scene.FindChild(nodeName, owned: false);
@@ -29,6 +29,7 @@ public class BattleSelectionTest
 		var combatStats = scene.GetNode<Label>("BattleHud/UnitCard/Details/CombatStats");
 		AssertBool(combatStats.IsVisibleInTree()).IsTrue();
 		AssertString(combatStats.Text).IsEqual(expectedStats);
+		AssertString(scene.GetNode<Label>("BattleHud/UnitCard/Details/Health").Text).IsEqual(expectedHealthAndAp);
 	});
 
 	[TestCase]
@@ -279,6 +280,8 @@ public class BattleSelectionTest
 		AssertBool(infantry.Position != initialPosition).IsTrue();
 		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn - 1);
 		AssertBool(infantry.Display.Fired).IsFalse();
+		await ClickTile(camera, destination);
+		AssertString(card.GetNode<Label>("Details/Health").Text).IsEqual("10 HP · 1/2 AP");
 	}
 
 	private static Task ClickTile(BattleCamera camera, TileView tile, MouseButton button = MouseButton.Left) =>

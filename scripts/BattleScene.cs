@@ -897,7 +897,9 @@ public partial class BattleScene : Node3D
 			return;
 		}
 		_unitCardTitle.Text = unit is null ? UnitNames.Base : UnitNames.GetDisplayName(unit.Kind);
-		_unitCardHp.Text = $"{hp} HP";
+		_unitCardHp.Text = unit is null
+			? $"{hp} HP"
+			: $"{hp} HP · {unit.ActionsRemaining}/{Firefight.GetUnitActionsPerTurn(unit.Kind)} AP";
 		_unitCardCombatStats.Visible = unit is not null;
 		if (unit is not null)
 			_unitCardCombatStats.Text = $"Range {unit.Range} · Damage {unit.Damage}";
