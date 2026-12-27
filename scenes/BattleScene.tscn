@@ -253,6 +253,18 @@ theme_override_font_sizes/font_size = 16
 visible = false
 layout_mode = 2
 
+[node name="ProduceLineInfantryButton" type="Button" parent="BattleHud/UnitCard/Details"]
+visible = false
+layout_mode = 2
+
+[node name="ProduceFieldGunButton" type="Button" parent="BattleHud/UnitCard/Details"]
+visible = false
+layout_mode = 2
+
+[node name="ProduceHarrowButton" type="Button" parent="BattleHud/UnitCard/Details"]
+visible = false
+layout_mode = 2
+
 [node name="FleetAbilities" type="PanelContainer" parent="BattleHud"]
 anchor_left = 1.0
 anchor_right = 1.0
@@ -299,6 +311,21 @@ offset_bottom = 58.0
 theme_override_colors/font_outline_color = Color(0.08, 0.09, 0.1, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RequisitionLabel" type="Label" parent="BattleHud"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -144.0
+offset_top = 58.0
+offset_right = 144.0
+offset_bottom = 84.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.08, 0.09, 0.1, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 vertical_alignment = 1
 

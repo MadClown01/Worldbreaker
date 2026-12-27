@@ -6,6 +6,7 @@ namespace Worldbreaker;
 public partial class UnitBadge : Control
 {
 	[Export] public Texture2D Infantry { get; set; }
+	[Export] public Texture2D LineInfantry { get; set; }
 	[Export] public Texture2D Militia { get; set; }
 	[Export] public Texture2D FieldGun { get; set; }
 	[Export] public Texture2D MediumTank { get; set; }
@@ -49,6 +50,7 @@ public partial class UnitBadge : Control
 		var icon = Display.Kind switch
 		{
 			null => BaseIcon,
+			Firefight.UnitKind.LineInfantry => LineInfantry,
 			Firefight.UnitKind.Militia => Militia,
 			Firefight.UnitKind.FieldGun => FieldGun,
 			Firefight.UnitKind.MediumTank => MediumTank,
@@ -57,24 +59,26 @@ public partial class UnitBadge : Control
 		DrawTextureRect(icon, new Rect2(4, 4, 32, 32), false, subdued ? Colors.LightGray : Colors.White);
 
 		DrawRect(new Rect2(0, 43, 40, 7), Ink);
-		int maxHp = Display.Kind is null ? Firefight.BaseMaxHp : Firefight.UnitMaxHp;
+		int maxHp = Display.Kind is { } unitKind ? Firefight.GetUnitMaxHp(unitKind) : Firefight.BaseMaxHp;
 		DrawRect(new Rect2(2, 45, 36f * Display.Hp / maxHp, 3), new Color("93e1ac"));
-		if (Display.Actions is null)
+		if (Display.Kind is not { } kind || Display.Actions is null)
 			return;
 
-		for (int i = 0; i < Firefight.ActionsPerTurn; i++)
+		int maxActions = Firefight.GetUnitActionsPerTurn(kind);
+		for (int i = 0; i < maxActions; i++)
 		{
-			float x = 20 + (i - (Firefight.ActionsPerTurn - 1) / 2f) * 12;
+			float x = 20 + (i - (maxActions - 1) / 2f) * 12;
 			DrawColoredPolygon([new(x, 50), new(x + 6, 56), new(x, 62), new(x - 6, 56)], Ink);
 			DrawColoredPolygon([new(x, 52), new(x + 4, 56), new(x, 60), new(x - 4, 56)],
 				i < Display.Actions ? Ivory : new Color("48525f"));
 		}
 		if (Display.Fired)
 		{
-			// A crossed-out cartridge distinguishes firing from spending both AP on movement.
-			DrawRect(new Rect2(32, 50, 12, 12), Ink);
-			DrawRect(new Rect2(36, 52, 4, 7), Ivory);
-			DrawLine(new Vector2(33, 61), new Vector2(43, 51), new Color("ff8059"), 2, true);
+			// Keep the crossed-out cartridge to the right of the action points.
+			float x = 20 + (maxActions - 1) * 6 + 6;
+			DrawRect(new Rect2(x, 50, 12, 12), Ink);
+			DrawRect(new Rect2(x + 4, 52, 4, 7), Ivory);
+			DrawLine(new Vector2(x + 1, 61), new Vector2(x + 11, 51), new Color("ff8059"), 2, true);
 		}
 	}
 }

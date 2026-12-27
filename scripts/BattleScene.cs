@@ -69,9 +69,10 @@ public partial class BattleScene : Node3D
 	private Label _unitCardTitle;
 	private Label _unitCardHp;
 	private Label _turnLabel;
+	private Label _requisitionLabel;
 	private Button _endTurnButton;
 	private Button _waitButton;
-	private Button _produceButton;
+	private readonly Dictionary<Firefight.UnitKind, Button> _produceButtons = new();
 	private Button _bombardmentButton;
 	private Label _bombardmentStatus;
 	private bool _targetingBombardment;
@@ -112,10 +113,10 @@ public partial class BattleScene : Node3D
 			view.Setup(tile);
 			_tileViews.Add(tile.Id, view);
 		}
-		AddSquadPresenter(_firefight.Friendly);
-		AddSupportUnit(Firefight.UnitKind.FieldGun, deployment[1], FieldGunScene, "FieldGun", new Vector3(0.82f, 0.62f, 1.48f));
-		AddSupportUnit(Firefight.UnitKind.MediumTank, deployment[2], MediumTankScene, "MediumTank", new Vector3(1f, 0.72f, 1.58f));
-		AddSquadPresenter(_firefight.Enemy);
+		AddUnitPresenter(_firefight.Friendly);
+		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, deployment[1]));
+		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, deployment[2]));
+		AddUnitPresenter(_firefight.Enemy);
 		AddBase(_firefight.FriendlyBase.Tile, Inspection.FriendlyBase);
 		var enemyBase = AddBase(_firefight.EnemyBase.Tile, Inspection.EnemyBase);
 		enemyBase.GetNode<MeshInstance3D>("FactionStripe").MaterialOverride =
@@ -123,14 +124,17 @@ public partial class BattleScene : Node3D
 		AddOrderPreview();
 
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
+		_requisitionLabel = GetNode<Label>("BattleHud/RequisitionLabel");
 		_tileIdentifier = GetNode<Label>("BattleHud/TileIdentifier");
 		_unitCard = GetNode<Control>("BattleHud/UnitCard");
 		_unitCardTitle = _unitCard.GetNode<Label>("Details/Title");
 		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
 		_waitButton = GetNode<Button>("BattleHud/WaitButton");
-		_produceButton = _unitCard.GetNode<Button>("Details/ProduceButton");
-		_produceButton.Text = $"Produce {UnitNames.GetDisplayName(Firefight.UnitKind.Infantry)}";
+		BindProductionButton(Firefight.UnitKind.Infantry, "Details/ProduceButton");
+		BindProductionButton(Firefight.UnitKind.LineInfantry, "Details/ProduceLineInfantryButton");
+		BindProductionButton(Firefight.UnitKind.FieldGun, "Details/ProduceFieldGunButton");
+		BindProductionButton(Firefight.UnitKind.MediumTank, "Details/ProduceHarrowButton");
 		var fleetAbilities = GetNode<Control>("BattleHud/FleetAbilities");
 		_bombardmentButton = fleetAbilities.GetNode<Button>("Abilities/BombardmentButton");
 		_bombardmentStatus = fleetAbilities.GetNode<Label>("Abilities/BombardmentStatus");
@@ -139,7 +143,6 @@ public partial class BattleScene : Node3D
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
 		_endTurnButton.Pressed += OnTurnButtonPressed;
 		_waitButton.Pressed += OnWaitPressed;
-		_produceButton.Pressed += OnProducePressed;
 		SelectNextOrder();
 		Refresh();
 	}
@@ -224,27 +227,37 @@ public partial class BattleScene : Node3D
 		}
 	}
 
-	private void AddSupportUnit(Firefight.UnitKind kind, Tile tile, PackedScene model, string name, Vector3 bounds)
+	private void AddUnitPresenter(Firefight.Unit unit)
 	{
-		var unit = _firefight.AddFriendlyUnit(kind, tile);
-		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[tile.Id], name, bounds, AddBadge($"Unit_{unit.Id}")));
+		var tile = _tileViews[unit.Tile.Id];
+		var badge = AddBadge($"Unit_{unit.Id}");
+		var presenter = unit.Kind switch
+		{
+			Firefight.UnitKind.FieldGun => new UnitPresenter(FieldGunScene, tile, "FieldGun", new Vector3(0.82f, 0.62f, 1.48f), badge),
+			Firefight.UnitKind.MediumTank => new UnitPresenter(MediumTankScene, tile, "MediumTank", new Vector3(1f, 0.72f, 1.58f), badge),
+			Firefight.UnitKind.Militia => new UnitPresenter(MilitiaScene, tile, unit.IsFriendly, badge),
+			_ => new UnitPresenter(InfantryScene, tile, unit.IsFriendly, badge)
+		};
+		_units.Add(unit.Id, presenter);
 	}
 
-	private void AddSquadPresenter(Firefight.Unit unit)
+	private void BindProductionButton(Firefight.UnitKind kind, string path)
 	{
-		var model = unit.Kind == Firefight.UnitKind.Militia ? MilitiaScene : InfantryScene;
-		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[unit.Tile.Id], unit.IsFriendly, AddBadge($"Unit_{unit.Id}")));
+		var button = _unitCard.GetNode<Button>(path);
+		button.Text = $"Produce {UnitNames.GetDisplayName(kind)} ({Firefight.GetProductionCost(kind)} req)";
+		button.Pressed += () => OnProducePressed(kind);
+		_produceButtons.Add(kind, button);
 	}
 
-	private void OnProducePressed()
+	private void OnProducePressed(Firefight.UnitKind kind)
 	{
 		if (_targetingBombardment || _bombardmentIncoming)
 			return;
 
-		var unit = _firefight.ProduceInfantry();
+		var unit = _firefight.Produce(kind);
 		if (unit is not null)
 		{
-			AddSquadPresenter(unit);
+			AddUnitPresenter(unit);
 			SelectNextOrder();
 		}
 		Refresh();
@@ -630,7 +643,7 @@ public partial class BattleScene : Node3D
 		if (enemy is null || _firefight.Finished)
 		{
 			foreach (var produced in _firefight.FinishEnemyTurn())
-				AddSquadPresenter(produced);
+				AddUnitPresenter(produced);
 			SelectNextOrder();
 			Refresh();
 			return;
@@ -858,12 +871,17 @@ public partial class BattleScene : Node3D
 			: _firefight.EnemyBase.Hp == 0 ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
 			: "Your Turn";
+		_requisitionLabel.Text = $"Requisition: {_firefight.Requisition} (+{Firefight.RequisitionPerTurn}/turn)";
 	}
 
 	private void RefreshUnitCard()
 	{
-		_produceButton.Visible = _inspection == Inspection.FriendlyBase && _firefight.FriendlyBase.Hp > 0;
-		_produceButton.Disabled = _targetingBombardment || _bombardmentIncoming || !_firefight.CanProduceInfantry;
+		bool showProduction = _inspection == Inspection.FriendlyBase && _firefight.FriendlyBase.Hp > 0;
+		foreach (var (kind, button) in _produceButtons)
+		{
+			button.Visible = showProduction;
+			button.Disabled = !showProduction || _targetingBombardment || _bombardmentIncoming || !_firefight.CanProduce(kind);
+		}
 		_unitCard.Visible = _inspection != Inspection.None;
 		if (!_unitCard.Visible)
 			return;

@@ -12,6 +12,15 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public const int UnitMaxHp = 10;
 	public const int BaseMaxHp = 20;
 	public const int ActionsPerTurn = 2;
+	public const int RequisitionPerTurn = 10;
+
+	private static readonly Dictionary<UnitKind, int> ProductionCosts = new()
+	{
+		[UnitKind.Infantry] = 10,
+		[UnitKind.LineInfantry] = 10,
+		[UnitKind.FieldGun] = 30,
+		[UnitKind.MediumTank] = 30
+	};
 
 	private enum Phase { Player, EnemyMoving, EnemyAiming, EnemyRecovering }
 	private Phase _phase = Phase.Player;
@@ -19,8 +28,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	private readonly Dictionary<int, Unit> _units = new()
 	{
-		[0] = new(friendlyTile, IsFriendly: true, Id: 0),
-		[1] = new(enemyTile, IsFriendly: false, Id: 1)
+		[0] = new(friendlyTile, isFriendly: true, id: 0),
+		[1] = new(enemyTile, isFriendly: false, id: 1)
 	};
 	private int _nextUnitId = 2;
 	private int? _selectedId;
@@ -39,15 +48,27 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	internal Unit AddFriendlyUnit(UnitKind kind, Tile tile) => AddUnit(tile, true, kind);
 
-	private Unit AddUnit(Tile tile, bool friendly, UnitKind kind, int actionsRemaining = ActionsPerTurn)
+	private Unit AddUnit(Tile tile, bool friendly, UnitKind kind, int? actionsRemaining = null)
 	{
-		var unit = new Unit(tile, friendly, Kind: kind, Id: _nextUnitId++) { ActionsRemaining = actionsRemaining };
+		var unit = new Unit(tile, friendly, kind, _nextUnitId++)
+		{
+			ActionsRemaining = actionsRemaining ?? GetUnitActionsPerTurn(kind)
+		};
 		_units.Add(unit.Id, unit);
 		return unit;
 	}
 
-	public bool CanProduceInfantry => CanEndTurn && !_friendlyProduced && FindSpawnTile(FriendlyBase) is not null;
-	public bool HasProductionOrder => !_friendlyBaseWaiting && CanProduceInfantry;
+	public int Requisition { get; private set; } = RequisitionPerTurn;
+	public bool HasProductionOrder => !_friendlyBaseWaiting && CanUseFriendlyProduction
+		&& ProductionCosts.Values.Any(cost => Requisition >= cost) && FindSpawnTile(FriendlyBase) is not null;
+
+	private bool CanUseFriendlyProduction => CanEndTurn && !_friendlyProduced;
+
+	public static int GetProductionCost(UnitKind kind) => ProductionCosts[kind];
+
+	public bool CanProduce(UnitKind kind) => CanUseFriendlyProduction
+		&& ProductionCosts.TryGetValue(kind, out int cost) && Requisition >= cost
+		&& FindSpawnTile(FriendlyBase) is not null;
 
 	public void WaitForProduction()
 	{
@@ -55,13 +76,17 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			_friendlyBaseWaiting = true;
 	}
 
-	public Unit ProduceInfantry()
+	public Unit Produce(UnitKind kind)
 	{
-		if (!CanEndTurn || _friendlyProduced)
+		if (!CanUseFriendlyProduction || !ProductionCosts.TryGetValue(kind, out int cost) || Requisition < cost)
 			return null;
 
-		var unit = ProduceAt(FriendlyBase, UnitKind.Infantry);
-		_friendlyProduced = unit is not null;
+		var unit = ProduceAt(FriendlyBase, kind);
+		if (unit is null)
+			return null;
+
+		Requisition -= cost;
+		_friendlyProduced = true;
 		return unit;
 	}
 
@@ -291,7 +316,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		DeselectFriendly();
 		foreach (var enemy in EnemyUnits.Where(unit => unit.IsAlive).ToArray())
 		{
-			_units[enemy.Id] = enemy with { ActionsRemaining = ActionsPerTurn };
+			_units[enemy.Id] = enemy with { ActionsRemaining = GetUnitActionsPerTurn(enemy.Kind) };
 			_enemyTurns.Enqueue(enemy.Id);
 		}
 		_phase = _enemyTurns.Count > 0 ? Phase.EnemyMoving : Phase.EnemyRecovering;
@@ -385,11 +410,13 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		}
 
 		foreach (var unit in FriendlyUnits.Where(unit => unit.IsAlive).ToArray())
-			_units[unit.Id] = unit with { ActionsRemaining = ActionsPerTurn, ShotTarget = null };
+			_units[unit.Id] = unit with { ActionsRemaining = GetUnitActionsPerTurn(unit.Kind), ShotTarget = null };
 		_waitingUnits.Clear();
 		_friendlyProduced = false;
 		_friendlyBaseWaiting = false;
 		BombardmentUsed = false;
+		if (!Finished)
+			Requisition += RequisitionPerTurn;
 		_phase = Phase.Player;
 		return produced;
 	}
@@ -403,14 +430,22 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		public Base TakeDamage(int damage) => this with { Hp = Math.Max(0, Hp - damage) };
 	}
 
-	public enum UnitKind { Infantry, FieldGun, MediumTank, Militia }
+	public enum UnitKind { Infantry, FieldGun, MediumTank, Militia, LineInfantry }
 
-	public sealed record Unit(Tile Tile, bool IsFriendly, int Hp = UnitMaxHp, UnitKind Kind = UnitKind.Infantry, int Id = 0)
+	public static int GetUnitMaxHp(UnitKind kind) => kind == UnitKind.MediumTank ? 20 : UnitMaxHp;
+	public static int GetUnitActionsPerTurn(UnitKind kind) => kind == UnitKind.MediumTank ? 3 : ActionsPerTurn;
+
+	public sealed record Unit(Tile Tile, bool IsFriendly, int Hp, UnitKind Kind = UnitKind.Infantry, int Id = 0)
 	{
-		public int ActionsRemaining { get; init; } = ActionsPerTurn;
+		public Unit(Tile tile, bool isFriendly, UnitKind kind = UnitKind.Infantry, int id = 0)
+			: this(tile, isFriendly, GetUnitMaxHp(kind), kind, id)
+		{
+		}
+
+		public int ActionsRemaining { get; init; } = GetUnitActionsPerTurn(Kind);
 		public Tile ShotTarget { get; init; }
 		public bool IsAlive => Hp > 0;
-		public int Damage => Kind == UnitKind.Militia ? 2 : 3;
-		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank => 2, _ => 1 };
+		public int Damage => Kind is UnitKind.Militia or UnitKind.LineInfantry ? 2 : 3;
+		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank or UnitKind.LineInfantry => 2, _ => 1 };
 	}
 }

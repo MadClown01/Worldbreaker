@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_names")
 Infantry = "Assault Infantry"
+LineInfantry = "Line Infantry"
 FieldGun = "Field Gun"
 MediumTank = "Harrow"
 Militia = "Militia"

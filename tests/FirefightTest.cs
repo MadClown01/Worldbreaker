@@ -381,9 +381,10 @@ public class FirefightTest
 		AssertBool(fight.TryBombard(target)).IsFalse();
 	}
 
-	[TestCase(Firefight.UnitKind.FieldGun, 3)]
-	[TestCase(Firefight.UnitKind.MediumTank, 2)]
-	public void SupportUnitCanShootAtItsRangeLimit(Firefight.UnitKind kind, int range)
+	[TestCase(Firefight.UnitKind.FieldGun, 3, 3)]
+	[TestCase(Firefight.UnitKind.MediumTank, 2, 3)]
+	[TestCase(Firefight.UnitKind.LineInfantry, 2, 2)]
+	public void UnitCanShootAtItsRangeLimit(Firefight.UnitKind kind, int range, int damage)
 	{
 		var infantry = new Tile { Id = 0 };
 		var support = new Tile { Id = 2, NeighborIds = { 3, 0 } };
@@ -398,9 +399,9 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(support.Id)).IsTrue();
 		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
 		AssertInt(fight.ShotDamageAt(30)).IsEqual(0);
-		AssertInt(fight.ShotDamageAt(target.Id)).IsEqual(3);
+		AssertInt(fight.ShotDamageAt(target.Id)).IsEqual(damage);
 		AssertBool(fight.ClickTile(target.Id)).IsTrue();
-		AssertInt(fight.Enemy.Hp).IsEqual(7);
+		AssertInt(fight.Enemy.Hp).IsEqual(10 - damage);
 		AssertInt(fight.FriendlyUnits.Single(unit => unit.Kind == kind).ActionsRemaining).IsEqual(0);
 	}
 
@@ -419,7 +420,8 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(infantry.Id)).IsTrue();
 		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
 		AssertBool(fight.ClickTile(tank.Id)).IsTrue();
-		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.SelectedUnit.Hp).IsEqual(20);
+		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(3);
 		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
 		AssertBool(fight.ClickTile(infantry.Id)).IsFalse();
 		AssertBool(fight.ClickTile(gun.Id)).IsTrue();
@@ -433,7 +435,7 @@ public class FirefightTest
 		fight.FinishEnemyTurn();
 		foreach (var unit in fight.FriendlyUnits)
 		{
-			AssertInt(unit.ActionsRemaining).IsEqual(2);
+			AssertInt(unit.ActionsRemaining).IsEqual(unit.Kind == Firefight.UnitKind.MediumTank ? 3 : 2);
 			AssertBool(unit.ShotTarget is null).IsTrue();
 		}
 	}
@@ -458,7 +460,7 @@ public class FirefightTest
 		fight.WaitSelectedUnit();
 		AssertBool(fight.NextUnit() is null).IsTrue();
 		AssertBool(fight.ClickTile(tank.Id)).IsTrue();
-		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(2);
+		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(3);
 		fight.WaitSelectedUnit();
 
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
@@ -467,6 +469,7 @@ public class FirefightTest
 		AssertInt(fight.NextUnit(fight.Friendly.Id).Tile.Id).IsEqual(tank.Id);
 
 		fight.EnableUnlimitedFleetAbilities();
+		fight.TryBombard(tank.Id);
 		fight.TryBombard(tank.Id);
 		fight.TryBombard(tank.Id);
 		AssertInt(fight.NextUnit(fight.Friendly.Id).Tile.Id).IsEqual(infantry.Id);
@@ -532,18 +535,20 @@ public class FirefightTest
 		var fight = CreateFight(infantry, new Tile { Id = 1 }, occupied, mountain, spawn, new Tile { Id = 5 });
 		fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, occupied);
 		fight.FriendlyBase.Tile.NeighborIds.AddRange([2, 3]);
-		AssertBool(fight.ProduceInfantry() is null).IsTrue();
+		AssertBool(fight.Produce(Firefight.UnitKind.Infantry) is null).IsTrue();
+		AssertInt(fight.Requisition).IsEqual(10);
 		AssertBool(fight.HasProductionOrder).IsFalse();
 
 		fight.FriendlyBase.Tile.NeighborIds.Add(4);
 		AssertBool(fight.HasProductionOrder).IsTrue();
 		fight.WaitForProduction();
 		AssertBool(fight.HasProductionOrder).IsFalse();
-		AssertBool(fight.CanProduceInfantry).IsTrue();
-		var reinforcement = fight.ProduceInfantry();
+		AssertBool(fight.CanProduce(Firefight.UnitKind.Infantry)).IsTrue();
+		var reinforcement = fight.Produce(Firefight.UnitKind.Infantry);
 		AssertInt(reinforcement.Tile.Id).IsEqual(4);
 		AssertInt(reinforcement.ActionsRemaining).IsEqual(0);
-		AssertBool(fight.ProduceInfantry() is null).IsTrue();
+		AssertInt(fight.Requisition).IsEqual(0);
+		AssertBool(fight.Produce(Firefight.UnitKind.Infantry) is null).IsTrue();
 		AssertBool(fight.ClickTile(4)).IsFalse();
 		AssertBool(fight.ClickTile(5)).IsFalse();
 		AssertBool(fight.NextUnit() is null).IsTrue();
@@ -551,12 +556,53 @@ public class FirefightTest
 		fight.TryEndPlayerTurn();
 		fight.ResolveEnemyAttack();
 		fight.FinishEnemyTurn();
+		AssertInt(fight.Requisition).IsEqual(10);
 		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(2);
 		AssertBool(fight.ClickTile(4)).IsTrue();
 		AssertBool(fight.ClickTile(5)).IsTrue();
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(0);
 		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(2);
 		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(1);
+	}
+
+	[TestCase(Firefight.UnitKind.FieldGun)]
+	[TestCase(Firefight.UnitKind.MediumTank)]
+	public void SupportProductionRequiresSavedRequisition(Firefight.UnitKind kind)
+	{
+		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 }, new Tile { Id = 2 }, new Tile { Id = 3 });
+		fight.FriendlyBase.Tile.NeighborIds.AddRange([2, 3]);
+
+		foreach (int balance in new[] { 10, 20, 30 })
+		{
+			AssertInt(fight.Requisition).IsEqual(balance);
+			AssertBool(fight.CanProduce(kind)).IsEqual(balance >= 30);
+			AssertBool(fight.Produce(Firefight.UnitKind.Militia) is null).IsTrue();
+			if (balance < 30)
+				AssertBool(fight.Produce(kind) is null).IsTrue();
+
+			AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+			AssertBool(fight.Produce(kind) is null).IsTrue();
+			AssertInt(fight.Requisition).IsEqual(balance);
+			fight.ResolveEnemyAttack();
+			fight.FinishEnemyTurn();
+			fight.FinishEnemyTurn();
+		}
+
+		AssertBool(fight.HasProductionOrder).IsTrue();
+		var reinforcement = fight.Produce(kind);
+		AssertBool(reinforcement.Kind == kind).IsTrue();
+		AssertInt(reinforcement.Tile.Id).IsEqual(2);
+		AssertInt(reinforcement.ActionsRemaining).IsEqual(0);
+		AssertInt(fight.Requisition).IsEqual(10);
+		AssertBool(fight.HasProductionOrder).IsFalse();
+		AssertBool(fight.Produce(Firefight.UnitKind.Infantry) is null).IsTrue();
+		AssertInt(fight.Requisition).IsEqual(10);
+
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertInt(fight.GetUnit(reinforcement.Id).Hp).IsEqual(kind == Firefight.UnitKind.MediumTank ? 20 : 10);
+		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(kind == Firefight.UnitKind.MediumTank ? 3 : 2);
 	}
 
 	[TestCase]

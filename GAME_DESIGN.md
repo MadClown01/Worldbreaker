@@ -12,17 +12,18 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.
 - Capitalize the first letter of every word in player-facing unit names. Use the same name for a unit type on both sides. Store the names in [unit_names.tres](resources/unit_names.tres) and use that spelling wherever a unit name appears in the UI.
 - The player starts with Assault Infantry, a Field Gun and a Harrow. Left-click a friendly unit to select it. Right-click a highlighted destination to move or a valid target to fire.
-- The player sees reachable empty tiles and each unit’s action points. Each unit starts the turn with two points and spends one per tile moved. It can fire after moving at most one tile, and firing spends that unit’s remaining points.
+- The player sees reachable empty tiles and each unit’s action points. The Harrow starts with 20 HP and gets three action points per turn. Other units start with 10 HP and get two action points per turn. Moving costs one point per tile. A unit can fire once while it has a point left, and firing spends its remaining points.
 - At turn start and when a unit finishes acting, the game selects the next unit with a legal order. Next Unit cycles through these units. Wait skips the selected unit for the rest of the cycle while preserving its AP for manual orders. When no units need orders, the button highlights End Turn for the player to confirm.
 - Press Space to wait with the selected unit. Press Enter to select the next unit or end the turn when End Turn is shown.
-- The player can fire at opposing units and bases up to one tile away with Assault Infantry, two with the Harrow, and three with the Field Gun. Hovering over a reachable tile previews its movement path. Hovering over a valid target previews the damage.
+- The player can fire at opposing units and bases up to one tile away with Assault Infantry, two with Line Infantry and the Harrow, and three with the Field Gun. Line Infantry and Militia deal 2 damage per shot. Other units deal 3 damage. Hovering over a reachable tile previews its movement path. Hovering over a valid target previews the damage.
 - Units can move through tiles occupied by other units, with one unit per destination tile. Oceans, mountains and both bases block movement.
-- Players can see whose turn it is and whether their infantry has used its shot. Militia fire at range 1 for 2 damage. Other units deal 3 damage per shot. Enemy squads pursue the closest reachable friendly unit by distance to a firing position, breaking ties by lower HP and then tile number. They spend up to 2 AP moving and fire once if they have AP left and their target is in range. If no unit is reachable, they can fire at an adjacent friendly base.
+- Players can see whose turn it is and whether their infantry has used its shot. Militia fire at range 1. Enemy squads pursue the closest reachable friendly unit by distance to a firing position, breaking ties by lower HP and then tile number. They spend up to 2 AP moving and fire once if they have AP left and their target is in range. If no unit is reachable, they can fire at an adjacent friendly base.
 - Orbital Bombardment targets one tile per player turn and deals 7 damage to infantry and bases on that tile. Players can see whether the ability is ready, targeting, or used.
 - Press 1 to select or cancel Orbital Bombardment. Press 0 to enable unlimited fleet ability uses for the current battle.
 - The opposing base is on tile 30. Both structures display the name Base and use the same bunker icon. Their badges show faction and remaining health. Left-clicking a unit or either base shows its name and current HP. Selecting an enemy unit or either base clears any active orders. Escape clears the selection. Units that reach zero HP are removed from the board.
 - Destroying the enemy base wins the battle. Losing the friendly base ends it in defeat. Each base starts with 20 HP. The turn indicator shows the result when a base reaches zero HP.
-- The friendly base joins the order rotation when it can produce. Choose Produce Assault Infantry or Wait. Waiting skips the base in the rotation, and the player can still select it manually to produce. The friendly base can produce one Assault Infantry squad per turn. At the end of each enemy turn, the enemy base tries to produce one Assault Infantry squad followed by one Militia squad. Each squad needs a separate passable, unoccupied adjacent tile. New squads start with 0 AP and can act on their side’s next turn.
+- The player receives 10 requisition at the start of each player turn, including the first. Unspent requisition carries over. The HUD shows the current balance and income per turn. The friendly base shows production costs and can produce one unit per turn. Assault Infantry and Line Infantry each cost 10 requisition. The Field Gun and Harrow each cost 30.
+- The friendly base joins the order rotation when a unit is affordable and has room to deploy. Waiting skips the base in the rotation, and the player can still select it manually to produce. At the end of each enemy turn, the enemy base tries to produce one Assault Infantry squad followed by one Militia squad. Each new unit needs a separate passable, unoccupied adjacent tile. Reinforcements start with 0 AP and can act on their side’s next turn.
 
 ## Later gameplay
 
@@ -40,11 +41,10 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 ### Base and reinforcements
 
 - The player develops one base and places buildings directly. Fortifications are a low priority for now.
-- Each turn, the player receives a budget to deploy reinforcements from orbit. All reinforcements start at the base.
 - The fleet has effectively unlimited manpower. Losing every ground unit does not end the invasion. The surviving base can still produce units within budget.
 - Destruction of the player’s base ends the invasion in defeat. The player suffers no campaign penalty.
 - In the current design, developing infrastructure on the planet unlocks more powerful units.
-- Before deploying, players need to see their remaining budget, unit costs and the infrastructure required to unlock stronger units.
+- Before deploying, players need to see the infrastructure required to unlock stronger units.
 
 ### Ground combat
 
@@ -71,7 +71,6 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - How much does each defence building contribute to Fleet suppression, and at what percentage do orbital abilities unlock?
 - What can the fleet do from orbit once suppression is low enough?
 - In the long term, should players choose between landing sites?
-- Does unspent reinforcement budget carry over between turns?
 - How should a base expand beyond its starting tile?
 - Which buildings unlock which units?
 - How does the rebel fleet arrive, and how much warning does the player get?

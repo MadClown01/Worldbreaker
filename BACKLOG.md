@@ -21,10 +21,11 @@
 ### Base and reinforcements
 
 - [ ] Allow the player to place buildings directly at a single base.
-- [ ] Grant a budget each turn and deduct unit costs when reinforcements land.
+- [x] Grant requisition each turn and deduct unit costs when reinforcements deploy.
 - [ ] Verify that all reinforcements enter play at the base.
 - [ ] Lose every ground unit with the base intact and verify that the player can still deploy reinforcements within budget.
-- [ ] Show the remaining budget, deployment costs and infrastructure requirements.
+- [x] Show the requisition balance, income and deployment costs.
+- [ ] Show infrastructure requirements for deployment.
 - [ ] Verify that developing surface infrastructure unlocks a more powerful unit for deployment.
 
 ### Ground combat

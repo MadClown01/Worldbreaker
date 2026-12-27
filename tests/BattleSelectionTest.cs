@@ -44,13 +44,19 @@ public class BattleSelectionTest
 		}
 	});
 
-	[TestCase]
-	public async Task WaitingAndProducingInfantryUpdateBadges() => await WithBattle(async scene =>
+	[TestCase(Firefight.UnitKind.Infantry, "ProduceButton", "Assault Infantry")]
+	[TestCase(Firefight.UnitKind.LineInfantry, "ProduceLineInfantryButton", "Line Infantry")]
+	public async Task WaitingAndProducingInfantryUpdateBadges(Firefight.UnitKind kind, string button, string name) => await WithBattle(async scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var badges = hud.GetNode<Control>("UnitBadges");
+		var requisition = hud.GetNode<Label>("RequisitionLabel");
+		AssertString(requisition.Text).IsEqual("Requisition: 10 (+10/turn)");
 		var infantry = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Selected);
+		var tank = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Kind == Firefight.UnitKind.MediumTank);
+		AssertInt(tank.Display.Hp).IsEqual(20);
+		AssertInt(tank.Display.Actions.Value).IsEqual(3);
 		hud.GetNode<Button>("WaitButton").EmitSignal(BaseButton.SignalName.Pressed);
 		AssertBool(infantry.Display.Selected).IsFalse();
 		AssertBool(infantry.Display.Ready).IsTrue();
@@ -68,12 +74,24 @@ public class BattleSelectionTest
 		AssertBool(destination.HasNode("InfantrySquad")).IsTrue();
 		var building = (Node3D)scene.FindChild("FriendlyBase", owned: false);
 		await Click(camera, building.GetNode<Node3D>("Roof").GlobalPosition);
-		var produce = hud.GetNode<Button>("UnitCard/Details/ProduceButton");
-		AssertString(produce.Text).IsEqual("Produce Assault Infantry");
+		var produce = hud.GetNode<Button>($"UnitCard/Details/{button}");
+		var fieldGun = hud.GetNode<Button>("UnitCard/Details/ProduceFieldGunButton");
+		var harrow = hud.GetNode<Button>("UnitCard/Details/ProduceHarrowButton");
+		AssertString(produce.Text).IsEqual($"Produce {name} (10 req)");
+		AssertString(fieldGun.Text).IsEqual("Produce Field Gun (30 req)");
+		AssertString(harrow.Text).IsEqual("Produce Harrow (30 req)");
+		AssertBool(fieldGun.IsVisibleInTree() && fieldGun.Disabled).IsTrue();
+		AssertBool(harrow.IsVisibleInTree() && harrow.Disabled).IsTrue();
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
 		produce.EmitSignal(BaseButton.SignalName.Pressed);
+		AssertString(requisition.Text).IsEqual("Requisition: 0 (+10/turn)");
 		AssertInt(badges.GetChildCount()).IsEqual(7);
 		var recruit = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Actions == 0);
+		AssertBool(recruit.Display.Kind == kind).IsTrue();
+		AssertBool(recruit.LineInfantry is not null && recruit.LineInfantry != recruit.Infantry).IsTrue();
+		var squads = scene.FindChildren("InfantrySquad", "Node3D", owned: false);
+		var infantrySquads = squads.Where(squad => squad.GetChildren().Any(child => child.SceneFilePath == "res://assets/infantry.glb"));
+		AssertInt(infantrySquads.Count()).IsEqual(3);
 		AssertBool(recruit.Display.Friendly && !recruit.Display.Ready && !recruit.Display.Fired).IsTrue();
 	});
 
@@ -92,6 +110,7 @@ public class BattleSelectionTest
 			await tree.ToSignal(tree.CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
 
 		var enemies = badges.GetChildren().OfType<UnitBadge>().Where(b => !b.Display.Friendly);
+		AssertString(hud.GetNode<Label>("RequisitionLabel").Text).IsEqual("Requisition: 20 (+10/turn)");
 		AssertInt(enemies.Count(b => b.Display.Kind == Firefight.UnitKind.Infantry)).IsEqual(2);
 		var militia = enemies.Single(b => b.Display.Kind == Firefight.UnitKind.Militia);
 		AssertBool(militia.Militia is not null).IsTrue();
