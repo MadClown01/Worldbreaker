@@ -13,6 +13,7 @@ public partial class BattleScene : Node3D
 	[Export] public PackedScene TileScene { get; set; }
 	[Export] public PackedScene SpaceshipScene { get; set; }
 	[Export] public PackedScene BaseBuildingScene { get; set; }
+	[Export] public PackedScene ShieldGeneratorScene { get; set; }
 	[Export] public PackedScene InfantryScene { get; set; }
 	[Export] public PackedScene MilitiaScene { get; set; }
 	[Export] public PackedScene FieldGunScene { get; set; }
@@ -50,7 +51,7 @@ public partial class BattleScene : Node3D
 	private Label _tileIdentifier;
 	private int? _hoveredTileId;
 	private int? _previewTileId;
-	private enum Inspection { None, Unit, FriendlyBase, EnemyBase }
+	private enum Inspection { None, Unit, FriendlyBase, EnemyBase, ShieldGenerator }
 	private int _inspectedUnitId;
 	private Inspection _inspection;
 
@@ -94,8 +95,11 @@ public partial class BattleScene : Node3D
 			.Where(tile => tile.IsPassable && tile != enemyTile && tile.Id != EnemyBaseTileId)
 			.OrderBy(tile => tile.Id).Take(3).ToArray();
 		var friendlyTile = deployment[0];
+		var generatorTile = tiles[EnemyBaseTileId].NeighborIds.Select(id => tiles[id])
+			.Where(tile => tile.IsPassable && tile != friendlyBaseTile && tile != enemyTile && !deployment.Contains(tile))
+			.OrderBy(tile => tile.Id).First();
 		_firefight = new Firefight(friendlyTile, enemyTile, tiles.ToDictionary(tile => tile.Id),
-			friendlyBaseTile, tiles[EnemyBaseTileId]);
+			friendlyBaseTile, tiles[EnemyBaseTileId], generatorTile);
 		_camera = GetNode<BattleCamera>("Camera3D");
 		var startingView = deployment.Aggregate(friendlyBaseTile.SurfaceNormal, (view, tile) => view + tile.SurfaceNormal);
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
@@ -119,6 +123,7 @@ public partial class BattleScene : Node3D
 		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, deployment[2]));
 		AddUnitPresenter(_firefight.Enemy);
 		AddBase(_firefight.FriendlyBase.Tile, Inspection.FriendlyBase);
+		AddBase(generatorTile, Inspection.ShieldGenerator);
 		var enemyBase = AddBase(_firefight.EnemyBase.Tile, Inspection.EnemyBase);
 		enemyBase.GetNode<MeshInstance3D>("FactionStripe").MaterialOverride =
 			new StandardMaterial3D { AlbedoColor = new Color("af5d42") };
@@ -280,8 +285,9 @@ public partial class BattleScene : Node3D
 	{
 		var up = baseTile.SurfaceNormal;
 		var west = up.Cross(Vector3.Up).Normalized();
-		var building = BaseBuildingScene.Instantiate<Node3D>();
-		string name = inspection == Inspection.FriendlyBase ? "FriendlyBase" : "EnemyBase";
+		var scene = inspection == Inspection.ShieldGenerator ? ShieldGeneratorScene : BaseBuildingScene;
+		var building = scene.Instantiate<Node3D>();
+		string name = inspection.ToString();
 		building.Name = name;
 		building.Transform = new Transform3D(new Basis(up.Cross(west), up, west), baseTile.Center);
 		_tileViews[baseTile.Id].AddChild(building);
@@ -534,12 +540,14 @@ public partial class BattleScene : Node3D
 	{
 		if (_targetingBombardment)
 		{
-			BeginBombardment(tile.Data);
+			if (!_firefight.IsShielded(tile.Data.Id))
+				BeginBombardment(tile.Data);
 			return;
 		}
 
 		int tileId = tile.Data.Id;
 		var baseInspection = _firefight.EnemyBase.Hp > 0 && tileId == _firefight.EnemyBase.Tile.Id ? Inspection.EnemyBase
+			: _firefight.ShieldGenerator.Hp > 0 && tileId == _firefight.ShieldGenerator.Tile.Id ? Inspection.ShieldGenerator
 			: _firefight.FriendlyBase.Hp > 0 && tileId == _firefight.FriendlyBase.Tile.Id ? Inspection.FriendlyBase : Inspection.None;
 		var unit = _firefight.FriendlyUnits.Concat(_firefight.EnemyUnits)
 			.FirstOrDefault(unit => unit.IsAlive && unit.Tile.Id == tileId);
@@ -684,7 +692,8 @@ public partial class BattleScene : Node3D
 		_shotAudio.Play();
 
 		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * ShotHeight(attacker);
-		bool hitBase = target == _firefight.FriendlyBase.Tile || target == _firefight.EnemyBase.Tile;
+		bool hitBase = target == _firefight.FriendlyBase.Tile || target == _firefight.EnemyBase.Tile
+			|| target == _firefight.ShieldGenerator.Tile;
 		var end = target.Center + target.SurfaceNormal * (hitBase ? 0.4f : ShotHeight(_firefight.FriendlyUnits.FirstOrDefault(unit => unit.Tile == target && unit.IsAlive) ?? _firefight.Enemy));
 		var tracer = new MeshInstance3D
 		{
@@ -840,7 +849,7 @@ public partial class BattleScene : Node3D
 		foreach (var (inspection, (building, badge)) in _bases)
 		{
 			bool friendly = inspection == Inspection.FriendlyBase;
-			var basis = friendly ? _firefight.FriendlyBase : _firefight.EnemyBase;
+			var basis = GetBuilding(inspection);
 			if (basis.Hp == 0)
 			{
 				building.QueueFree();
@@ -850,7 +859,7 @@ public partial class BattleScene : Node3D
 			}
 
 			badge.Refresh(new UnitBadge.State(null, friendly, basis.Hp, Actions: null,
-				Fired: false, Ready: false, Selected: _inspection == inspection));
+				Fired: false, Ready: false, Selected: _inspection == inspection, Shield: inspection == Inspection.ShieldGenerator));
 		}
 		UpdateBadgePositions();
 		RefreshUnitCard();
@@ -858,6 +867,7 @@ public partial class BattleScene : Node3D
 		_bombardmentButton.Disabled = _bombardmentIncoming || !_firefight.CanBombard;
 		_bombardmentButton.SetPressedNoSignal(_targetingBombardment);
 		_bombardmentStatus.Text = _bombardmentIncoming ? "Strike incoming"
+			: _targetingBombardment && _firefight.ShieldGenerator.Hp > 0 ? "Cyan tiles shielded"
 			: _targetingBombardment ? "Select one tile"
 			: _firefight.UnlimitedFleetAbilities ? "Unlimited uses"
 			: _firefight.BombardmentUsed ? "Used this turn"
@@ -876,6 +886,14 @@ public partial class BattleScene : Node3D
 		_requisitionLabel.Text = $"Requisition: {_firefight.Requisition} (+{Firefight.RequisitionPerTurn}/turn)";
 	}
 
+	private Firefight.Base GetBuilding(Inspection inspection) => inspection switch
+	{
+		Inspection.FriendlyBase => _firefight.FriendlyBase,
+		Inspection.EnemyBase => _firefight.EnemyBase,
+		Inspection.ShieldGenerator => _firefight.ShieldGenerator,
+		_ => throw new System.ArgumentOutOfRangeException(nameof(inspection))
+	};
+
 	private void RefreshUnitCard()
 	{
 		bool showProduction = _inspection == Inspection.FriendlyBase && _firefight.FriendlyBase.Hp > 0;
@@ -889,18 +907,21 @@ public partial class BattleScene : Node3D
 			return;
 
 		var unit = _inspection == Inspection.Unit ? _firefight.GetUnit(_inspectedUnitId) : null;
-		int hp = unit?.Hp ?? (_inspection == Inspection.EnemyBase ? _firefight.EnemyBase.Hp : _firefight.FriendlyBase.Hp);
+		int hp = unit?.Hp ?? GetBuilding(_inspection).Hp;
 		if (hp == 0)
 		{
 			_inspection = Inspection.None;
 			_unitCard.Hide();
 			return;
 		}
-		_unitCardTitle.Text = unit is null ? UnitNames.Base : UnitNames.GetDisplayName(unit.Kind);
+		_unitCardTitle.Text = _inspection == Inspection.ShieldGenerator ? "Shield Generator"
+			: unit is null ? UnitNames.Base : UnitNames.GetDisplayName(unit.Kind);
 		_unitCardHp.Text = unit is null
 			? $"{hp} HP"
 			: $"{hp} HP · {unit.ActionsRemaining}/{Firefight.GetUnitActionsPerTurn(unit.Kind)} AP";
-		_unitCardCombatStats.Visible = unit is not null;
+		_unitCardCombatStats.Visible = unit is not null || _inspection == Inspection.ShieldGenerator;
+		if (_inspection == Inspection.ShieldGenerator)
+			_unitCardCombatStats.Text = $"Blocks bombardment · Radius {Firefight.ShieldRadius}";
 		if (unit is not null)
 			_unitCardCombatStats.Text = $"Range {unit.Range} · Damage {unit.Damage}";
 	}
@@ -913,7 +934,7 @@ public partial class BattleScene : Node3D
 			if (_targetingBombardment || _bombardmentIncoming)
 			{
 				view.InputRayPickable = _targetingBombardment;
-				view.SetColor(view.BaseColor);
+				view.SetColor(_targetingBombardment && _firefight.IsShielded(id) ? new Color("23d9ef") : view.BaseColor);
 				continue;
 			}
 

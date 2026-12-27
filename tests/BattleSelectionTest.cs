@@ -99,7 +99,7 @@ public class BattleSelectionTest
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
 		produce.EmitSignal(BaseButton.SignalName.Pressed);
 		AssertString(requisition.Text).IsEqual("Requisition: 0 (+10/turn)");
-		AssertInt(badges.GetChildCount()).IsEqual(7);
+		AssertInt(badges.GetChildCount()).IsEqual(8);
 		var recruit = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Actions == 0);
 		AssertBool(recruit.Display.Kind == kind).IsTrue();
 		AssertBool(recruit.LineInfantry is not null && recruit.LineInfantry != recruit.Infantry).IsTrue();
@@ -120,7 +120,7 @@ public class BattleSelectionTest
 		hud.GetNode<Button>("EndTurnButton").EmitSignal(BaseButton.SignalName.Pressed);
 
 		var tree = scene.GetTree();
-		for (int i = 0; i < 30 && badges.GetChildCount() < 8; i++)
+		for (int i = 0; i < 30 && badges.GetChildCount() < 9; i++)
 			await tree.ToSignal(tree.CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
 
 		var enemies = badges.GetChildren().OfType<UnitBadge>().Where(b => !b.Display.Friendly);
@@ -138,11 +138,11 @@ public class BattleSelectionTest
 	public async Task BaseBadgeTracksDamageAndDisappearsWhenDestroyed() => await WithBattle(async scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
-		var building = (Node3D)scene.FindChild("EnemyBase", owned: false);
+		var building = (Node3D)scene.FindChild("FriendlyBase", owned: false);
 		var roof = building.GetNode<Node3D>("Roof").GlobalPosition;
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var badges = hud.GetNode<Control>("UnitBadges");
-		var badge = badges.GetNode<UnitBadge>("EnemyBaseBadge");
+		var badge = badges.GetNode<UnitBadge>("FriendlyBaseBadge");
 		var bombardment = hud.GetNode<Button>("FleetAbilities/Abilities/BombardmentButton");
 		var tree = scene.GetTree();
 		camera.FocusOn(scene.GlobalPosition, roof - scene.GlobalPosition);
@@ -159,9 +159,40 @@ public class BattleSelectionTest
 				AssertInt(badge.Display.Hp).IsEqual(hp);
 		}
 
-		AssertBool(badges.HasNode("EnemyBaseBadge")).IsFalse();
-		AssertBool(scene.FindChild("EnemyBase", owned: false) is null).IsTrue();
-		AssertInt(badges.GetNode<UnitBadge>("FriendlyBaseBadge").Display.Hp).IsEqual(Firefight.BaseMaxHp);
+		AssertBool(badges.HasNode("FriendlyBaseBadge")).IsFalse();
+		AssertBool(scene.FindChild("FriendlyBase", owned: false) is null).IsTrue();
+		AssertInt(badges.GetNode<UnitBadge>("EnemyBaseBadge").Display.Hp).IsEqual(Firefight.BaseMaxHp);
+	});
+
+	[TestCase]
+	public async Task EnemyBaseIsShieldedEvenWithUnlimitedBombardment() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var building = (Node3D)scene.FindChild("EnemyBase", owned: false);
+		var roof = building.GetNode<Node3D>("Roof").GlobalPosition;
+		var hud = scene.GetNode<CanvasLayer>("BattleHud");
+		var badges = hud.GetNode<Control>("UnitBadges");
+		var badge = badges.GetNode<UnitBadge>("EnemyBaseBadge");
+		var bombardment = hud.GetNode<Button>("FleetAbilities/Abilities/BombardmentButton");
+		var tree = scene.GetTree();
+		camera.FocusOn(scene.GlobalPosition, roof - scene.GlobalPosition);
+		using var unlimited = new InputEventKey { PhysicalKeycode = Key.Key0, Pressed = true };
+		camera.GetViewport().PushInput(unlimited, true);
+		AssertString(hud.GetNode<Label>("FleetAbilities/Abilities/BombardmentStatus").Text).IsEqual("Unlimited uses");
+
+		var generator = (Node3D)scene.FindChild("ShieldGenerator", owned: false);
+		var tile = (TileView)generator.GetParent();
+		AssertBool(tile.Data.IsPassable && tile.Data.NeighborIds.Contains(30)).IsTrue();
+		bombardment.ButtonPressed = true;
+		await Click(camera, roof);
+		await tree.ToSignal(tree.CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+		AssertInt(badge.Display.Hp).IsEqual(Firefight.BaseMaxHp);
+		AssertBool(bombardment.ButtonPressed).IsTrue();
+		bombardment.ButtonPressed = false;
+		camera.FocusOn(scene.GlobalPosition, generator.GlobalPosition - scene.GlobalPosition);
+		await ClickTile(camera, tile);
+		AssertString(hud.GetNode<Label>("UnitCard/Details/Title").Text).IsEqual("Shield Generator");
+		AssertBool(badges.GetNode<UnitBadge>("ShieldGeneratorBadge").Display.Selected).IsTrue();
 	});
 
 	private static async Task WithBattle(Func<Node3D, Task> check)
@@ -221,13 +252,13 @@ public class BattleSelectionTest
 		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 
 		var badges = scene.GetNode<Control>("BattleHud/UnitBadges").GetChildren().OfType<UnitBadge>().ToArray();
-		AssertInt(badges.Length).IsEqual(6);
+		AssertInt(badges.Length).IsEqual(7);
 		var infantry = badges.Single(b => b.Display.Friendly && b.Display.Kind == Firefight.UnitKind.Infantry);
 		AssertBool(infantry.Display.Selected && infantry.Display.Ready).IsTrue();
 		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn);
 		AssertBool(badges.Single(b => !b.Display.Friendly && b.Display.Kind.HasValue).Display.Actions.HasValue).IsFalse();
 		AssertInt(badges.Where(b => b.Display.Kind.HasValue).Select(b => b.Display.Kind).Distinct().Count()).IsEqual(3);
-		var baseBadges = badges.Where(b => b.Display.Kind is null).ToArray();
+		var baseBadges = badges.Where(b => b.Display.Kind is null && !b.Display.Shield).ToArray();
 		AssertInt(baseBadges.Length).IsEqual(2);
 		AssertBool(baseBadges.All(b => b.BaseIcon?.ResourcePath == "res://assets/ui/units/base.svg"
 			&& b.Display.Hp == Firefight.BaseMaxHp && !b.Display.Actions.HasValue)).IsTrue();

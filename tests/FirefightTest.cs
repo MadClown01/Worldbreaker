@@ -9,6 +9,56 @@ namespace Worldbreaker.Tests;
 public class FirefightTest
 {
 	[TestCase]
+	public void NeitherSideCanMoveOntoOrThroughAShieldGenerator()
+	{
+		var tiles = Enumerable.Range(0, 6).ToDictionary(id => id, id => new Tile { Id = id });
+		tiles[0].NeighborIds.Add(1);
+		tiles[1].NeighborIds.AddRange([0, 2]);
+		tiles[2].NeighborIds.AddRange([1, 3]);
+		tiles[3].NeighborIds.Add(2);
+		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4], tiles[5], tiles[1]);
+
+		AssertBool(fight.ClickTile(0)).IsTrue();
+		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
+		AssertInt(fight.GetMovementPath(2).Count).IsEqual(0);
+		AssertBool(fight.ClickTile(2)).IsFalse();
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		AssertBool(fight.MoveEnemy(out _)).IsFalse();
+		AssertInt(fight.Enemy.Tile.Id).IsEqual(3);
+	}
+
+	[TestCase]
+	public void GeneratorBlocksTwoRingsUntilDestroyedByGroundFire()
+	{
+		var tiles = Enumerable.Range(0, 7).ToDictionary(id => id, id => new Tile { Id = id });
+		tiles[0].NeighborIds.AddRange([1, 4]);
+		tiles[1].NeighborIds.AddRange([0, 2]);
+		tiles[2].NeighborIds.AddRange([1, 3]);
+		tiles[2].Terrain = TerrainType.Mountain;
+		tiles[4].NeighborIds.Add(0);
+		var fight = new Firefight(tiles[4], tiles[5], tiles, tiles[6], tiles[1], tiles[0]);
+		foreach (int id in new[] { 0, 1, 2, 4 })
+			AssertBool(fight.TryBombard(id)).IsFalse();
+		AssertBool(fight.BombardmentUsed).IsFalse();
+		AssertBool(fight.TryBombard(3)).IsTrue();
+		for (int i = 0; i < 7; i++)
+		{
+			AssertBool(fight.ClickTile(4)).IsTrue();
+			AssertBool(fight.HasOrders(fight.SelectedUnit)).IsTrue();
+			AssertBool(fight.GetReachableTiles().ContainsKey(0)).IsFalse();
+			AssertBool(fight.IsShielded(1)).IsTrue();
+			AssertBool(fight.ClickTile(0)).IsTrue();
+			AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+			fight.ResolveEnemyAttack();
+			fight.FinishEnemyTurn();
+		}
+		AssertInt(fight.ShieldGenerator.Hp).IsEqual(0);
+		AssertBool(fight.Finished).IsFalse();
+		AssertBool(fight.TryBombard(1)).IsTrue();
+		AssertInt(fight.EnemyBase.Hp).IsEqual(13);
+	}
+
+	[TestCase]
 	public void DeselectingInfantryClearsOrdersAndPreservesActionPoints()
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };

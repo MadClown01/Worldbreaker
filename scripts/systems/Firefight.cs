@@ -5,8 +5,9 @@ using System.Linq;
 namespace Worldbreaker.Systems;
 
 public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictionary<int, Tile> board,
-	Tile friendlyBaseTile, Tile enemyBaseTile)
+	Tile friendlyBaseTile, Tile enemyBaseTile, Tile generatorTile = null)
 {
+	public const int ShieldRadius = 2;
 	public const int BombardmentDamage = 7;
 
 	public const int UnitMaxHp = 10;
@@ -107,6 +108,12 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	public Base FriendlyBase { get; private set; } = new(friendlyBaseTile);
 	public Base EnemyBase { get; private set; } = new(enemyBaseTile);
+	public Base ShieldGenerator { get; private set; } = generatorTile is null ? null : new(generatorTile);
+
+	private bool HasGeneratorAt(int tileId) => ShieldGenerator is { Hp: > 0 } && ShieldGenerator.Tile.Id == tileId;
+
+	public bool IsShielded(int tileId) => ShieldGenerator is { Hp: > 0 }
+		&& IsInRange(ShieldGenerator.Tile.Id, tileId, ShieldRadius);
 	public bool FriendlySelected => _selectedId.HasValue;
 	public bool BombardmentUsed { get; private set; }
 	public bool UnlimitedFleetAbilities { get; private set; }
@@ -125,13 +132,15 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (!CanOrder(unit))
 			return 0;
 
-		int hp = tileId == EnemyBase.Tile.Id ? EnemyBase.Hp : EnemyAt(tileId)?.Hp ?? 0;
+		int hp = tileId == EnemyBase.Tile.Id ? EnemyBase.Hp
+			: HasGeneratorAt(tileId) ? ShieldGenerator.Hp : EnemyAt(tileId)?.Hp ?? 0;
 		return hp > 0 && IsInRange(unit, tileId) ? Math.Min(unit.Damage, hp) : 0;
 	}
 
 	public bool HasOrders(Unit unit) => CanOrder(unit)
 		&& (EnemyUnits.Any(enemy => ShotDamageAt(unit, enemy.Tile.Id) > 0)
 			|| ShotDamageAt(unit, EnemyBase.Tile.Id) > 0
+			|| ShieldGenerator is { Hp: > 0 } && ShotDamageAt(unit, ShieldGenerator.Tile.Id) > 0
 			|| FindMovementRoutes(unit.Tile.Id, unit.ActionsRemaining).Keys.Any(CanMoveInto));
 
 	public Unit NextUnit(int? after = null) => FriendlyUnits
@@ -149,12 +158,17 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		DeselectFriendly();
 	}
 
-	private bool IsInRange(Unit unit, int target)
+	private bool IsInRange(Unit unit, int target) => IsInRange(unit.Tile.Id, target, unit.Range);
+
+	private bool IsInRange(int origin, int target, int range)
 	{
-		var visited = new HashSet<int> { unit.Tile.Id };
+		if (origin == target)
+			return true;
+
+		var visited = new HashSet<int> { origin };
 		var frontier = new Queue<int>();
-		frontier.Enqueue(unit.Tile.Id);
-		for (int step = 0; step < unit.Range && frontier.Count > 0; step++)
+		frontier.Enqueue(origin);
+		for (int step = 0; step < range && frontier.Count > 0; step++)
 		{
 			int count = frontier.Count;
 			for (int i = 0; i < count; i++)
@@ -190,7 +204,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			return FriendlySelected;
 		}
 
-		if (tileId == EnemyBase.Tile.Id || EnemyAt(tileId) is not null)
+		if (tileId == EnemyBase.Tile.Id || HasGeneratorAt(tileId) || EnemyAt(tileId) is not null)
 			return TryPlayerShot(tileId);
 
 		if (!CanMoveInto(tileId) || !FindMovementRoutes().TryGetValue(tileId, out var route))
@@ -256,7 +270,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	private bool CanTraverse(int tileId) =>
 		board.TryGetValue(tileId, out var tile) && tile.IsPassable
-		&& tileId != FriendlyBase.Tile.Id && tileId != EnemyBase.Tile.Id;
+		&& tileId != FriendlyBase.Tile.Id && tileId != EnemyBase.Tile.Id && !HasGeneratorAt(tileId);
 
 	private bool CanMoveInto(int tileId) => CanTraverse(tileId)
 		&& !_units.Values.Any(unit => unit.IsAlive && unit.Tile.Id == tileId);
@@ -265,7 +279,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	public bool TryBombard(int tileId)
 	{
-		if (!CanBombard || !board.ContainsKey(tileId))
+		if (!CanBombard || !board.ContainsKey(tileId) || IsShielded(tileId))
 			return false;
 
 		BombardmentUsed = true;
@@ -291,6 +305,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 		if (tileId == EnemyBase.Tile.Id)
 			EnemyBase = EnemyBase.TakeDamage(damage);
+		else if (HasGeneratorAt(tileId))
+			ShieldGenerator = ShieldGenerator.TakeDamage(damage);
 		else
 		{
 			var enemy = EnemyAt(tileId);

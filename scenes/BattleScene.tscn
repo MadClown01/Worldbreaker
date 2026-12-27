@@ -17,6 +17,7 @@
 [ext_resource type="Shader" uid="uid://dnlk8ynx3r6qg" path="res://shaders/orbital_sky.gdshader" id="15_sky"]
 [ext_resource type="Shader" uid="uid://chl77g808kd2m" path="res://shaders/atmospheric_rim.gdshader" id="16_rim"]
 [ext_resource type="PackedScene" path="res://prefabs/base_building.tscn" id="17_base"]
+[ext_resource type="PackedScene" path="res://prefabs/shield_generator.tscn" id="shield_generator"]
 [ext_resource type="PackedScene" uid="uid://bdcplc7f86aqf" path="res://assets/infantry.glb" id="18_infantry"]
 [ext_resource type="PackedScene" path="res://assets/militia.glb" id="18_militia"]
 [ext_resource type="PackedScene" path="res://prefabs/field_gun.tscn" id="19_field_gun"]
@@ -131,6 +132,7 @@ UnitBadgeScene = ExtResource("21_badge")
 TileScene = ExtResource("1_ltshs")
 SpaceshipScene = ExtResource("13_spaceship")
 BaseBuildingScene = ExtResource("17_base")
+ShieldGeneratorScene = ExtResource("shield_generator")
 InfantryScene = ExtResource("18_infantry")
 MilitiaScene = ExtResource("18_militia")
 FieldGunScene = ExtResource("19_field_gun")

@@ -18,7 +18,8 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - The player can fire at opposing units and bases up to one tile away with Assault Infantry, two with Line Infantry and the Harrow, and three with the Field Gun. Line Infantry and Militia deal 2 damage per shot. Other units deal 3 damage. Hovering over a reachable tile previews its movement path. Hovering over a valid target previews the damage.
 - Units can move through tiles occupied by other units, with one unit per destination tile. Oceans, mountains and both bases block movement.
 - Players can see whose turn it is and whether their infantry has used its shot. Militia fire at range 1. Enemy squads pursue the closest reachable friendly unit by distance to a firing position, breaking ties by lower HP and then tile number. They spend up to 2 AP moving and fire once if they have AP left and their target is in range. If no unit is reachable, they can fire at an adjacent friendly base.
-- Orbital Bombardment targets one tile per player turn and deals 7 damage to infantry and bases on that tile. Players can see whether the ability is ready, targeting, or used.
+- Orbital Bombardment targets one tile per player turn and deals 7 damage to units and bases on that tile. Players can see whether the ability is ready, targeting, or used.
+- A 20 HP Shield Generator beside the enemy base blocks movement on its tile and bombardment within two tiles, including its own. Targeting highlights protected tiles in cyan. Clicking one preserves the strike. Destroying the generator with ground fire removes protection immediately.
 - Press 1 to select or cancel Orbital Bombardment. Press 0 to enable unlimited fleet ability uses for the current battle.
 - The opposing base is on tile 30. Both structures display the name Base and use the same bunker icon. Their badges show faction and remaining health. Left-clicking a unit or either base shows its name and current HP. Units also show their remaining and maximum AP, firing range in tiles and damage per shot. Selecting an enemy unit or either base clears any active orders. Escape clears the selection. Units that reach zero HP are removed from the board.
 - Destroying the enemy base wins the battle. Losing the friendly base ends it in defeat. Each base starts with 20 HP. The turn indicator shows the result when a base reaches zero HP.
@@ -59,7 +60,6 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - The player commands a fleet and directs the invasion from aboard a ship overlooking the planet.
 - As the invasion drags on, the rebel fleet arrives and gives the defenders access to fleet abilities. Opposing fleets at the same planet can suppress each other.
 - The **Fleet suppression** percentage starts high. Enemy buildings such as orbital defence weapons and shield generators keep it high until the player destroys them.
-- Initially, these buildings affect only Fleet suppression. They provide no local shielding or landing restrictions.
 - Players need to see the current percentage, identify which buildings contribute to suppression and see how it changes after destroying one.
 - Very low suppression unlocks devastating orbital abilities. Players need to know how low suppression must fall and when those abilities become available.
 

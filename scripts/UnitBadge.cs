@@ -22,7 +22,7 @@ public partial class UnitBadge : Control
 		[new(0, 8), new(20, -4), new(40, 8), new(40, 34), new(34, 40), new(6, 40), new(0, 34)];
 
 	internal readonly record struct State(Firefight.UnitKind? Kind, bool Friendly, int Hp,
-		int? Actions, bool Fired, bool Ready, bool Selected);
+		int? Actions, bool Fired, bool Ready, bool Selected, bool Shield = false);
 
 	internal State Display { get; private set; }
 
@@ -56,7 +56,14 @@ public partial class UnitBadge : Control
 			Firefight.UnitKind.MediumTank => MediumTank,
 			_ => Infantry
 		};
-		DrawTextureRect(icon, new Rect2(4, 4, 32, 32), false, subdued ? Colors.LightGray : Colors.White);
+		if (Display.Shield)
+		{
+			Vector2[] shield = [new(20, 4), new(33, 9), new(31, 24), new(20, 35), new(9, 24), new(7, 9)];
+			DrawColoredPolygon(shield, Ink);
+			DrawColoredPolygon(System.Array.ConvertAll(shield, p => p.Lerp(new Vector2(20, 18), 0.25f)), new Color("67edff"));
+		}
+		else
+			DrawTextureRect(icon, new Rect2(4, 4, 32, 32), false, subdued ? Colors.LightGray : Colors.White);
 
 		DrawRect(new Rect2(0, 43, 40, 7), Ink);
 		int maxHp = Display.Kind is { } unitKind ? Firefight.GetUnitMaxHp(unitKind) : Firefight.BaseMaxHp;
