@@ -68,6 +68,7 @@ public partial class BattleScene : Node3D
 	private Control _unitCard;
 	private Label _unitCardTitle;
 	private Label _unitCardHp;
+	private Label _unitCardCombatStats;
 	private Label _turnLabel;
 	private Label _requisitionLabel;
 	private Button _endTurnButton;
@@ -129,6 +130,7 @@ public partial class BattleScene : Node3D
 		_unitCard = GetNode<Control>("BattleHud/UnitCard");
 		_unitCardTitle = _unitCard.GetNode<Label>("Details/Title");
 		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
+		_unitCardCombatStats = _unitCard.GetNode<Label>("Details/CombatStats");
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
 		_waitButton = GetNode<Button>("BattleHud/WaitButton");
 		BindProductionButton(Firefight.UnitKind.Infantry, "Details/ProduceButton");
@@ -886,26 +888,19 @@ public partial class BattleScene : Node3D
 		if (!_unitCard.Visible)
 			return;
 
-		var (title, hp) = _inspection switch
-		{
-			Inspection.Unit => UnitDetails(),
-			Inspection.EnemyBase => (UnitNames.Base, _firefight.EnemyBase.Hp),
-			_ => (UnitNames.Base, _firefight.FriendlyBase.Hp)
-		};
+		var unit = _inspection == Inspection.Unit ? _firefight.GetUnit(_inspectedUnitId) : null;
+		int hp = unit?.Hp ?? (_inspection == Inspection.EnemyBase ? _firefight.EnemyBase.Hp : _firefight.FriendlyBase.Hp);
 		if (hp == 0)
 		{
 			_inspection = Inspection.None;
 			_unitCard.Hide();
 			return;
 		}
-		_unitCardTitle.Text = title;
+		_unitCardTitle.Text = unit is null ? UnitNames.Base : UnitNames.GetDisplayName(unit.Kind);
 		_unitCardHp.Text = $"{hp} HP";
-	}
-
-	private (string Name, int Hp) UnitDetails()
-	{
-		var unit = _firefight.GetUnit(_inspectedUnitId);
-		return (UnitNames.GetDisplayName(unit.Kind), unit.Hp);
+		_unitCardCombatStats.Visible = unit is not null;
+		if (unit is not null)
+			_unitCardCombatStats.Text = $"Range {unit.Range} · Damage {unit.Damage}";
 	}
 
 	private void RefreshTiles()

@@ -18,6 +18,19 @@ public class BattleSelectionTest
 	public async Task SelectingAnotherEntityClearsFriendlyOrders(string baseName, string title, string health) =>
 		await WithBattle(scene => CheckSelection(scene, baseName, title, health));
 
+	[TestCase("FieldGun", "Range 3 · Damage 3")]
+	[TestCase("MediumTank", "Range 2 · Damage 3")]
+	public async Task InspectingSupportUnitShowsItsCombatStats(string nodeName, string expectedStats) => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var model = (Node3D)scene.FindChild(nodeName, owned: false);
+		camera.FocusOn(scene.GlobalPosition, model.GlobalPosition - scene.GlobalPosition);
+		await Click(camera, model.GlobalPosition);
+		var combatStats = scene.GetNode<Label>("BattleHud/UnitCard/Details/CombatStats");
+		AssertBool(combatStats.IsVisibleInTree()).IsTrue();
+		AssertString(combatStats.Text).IsEqual(expectedStats);
+	});
+
 	[TestCase]
 	public async Task BadgeStaysAboveUnitAtHeadingAndTopEdge() => await WithBattle(async scene =>
 	{
@@ -220,6 +233,9 @@ public class BattleSelectionTest
 
 		await ClickTile(camera, friendly);
 		AssertString(card.GetNode<Label>("Details/Title").Text).IsEqual("Assault Infantry");
+		var combatStats = card.GetNode<Label>("Details/CombatStats");
+		AssertBool(combatStats.IsVisibleInTree()).IsTrue();
+		AssertString(combatStats.Text).IsEqual("Range 1 · Damage 3");
 		var destination = scene.GetChildren().OfType<TileView>()
 			.First(tile => tile != friendly && tile.InputRayPickable && friendly.Data.NeighborIds.Contains(tile.Data.Id)
 				&& !deployment.Contains(tile));
@@ -247,6 +263,7 @@ public class BattleSelectionTest
 		AssertBool(card.Visible).IsTrue();
 		AssertString(card.GetNode<Label>("Details/Title").Text).IsEqual(title);
 		AssertString(card.GetNode<Label>("Details/Health").Text).IsEqual(health);
+		AssertBool(combatStats.IsVisibleInTree()).IsEqual(baseName.Length == 0);
 		AssertBool(destination.InputRayPickable).IsFalse();
 		AssertBool(enemy.InputRayPickable).IsFalse();
 
