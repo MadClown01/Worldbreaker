@@ -9,6 +9,7 @@ public partial class UnitBadge : Control
 	[Export] public Texture2D Militia { get; set; }
 	[Export] public Texture2D FieldGun { get; set; }
 	[Export] public Texture2D MediumTank { get; set; }
+	[Export] public Texture2D BaseIcon { get; set; }
 
 	private static readonly Color Ink = new("11171e");
 	private static readonly Color Blue = new("4c69a0");
@@ -19,7 +20,7 @@ public partial class UnitBadge : Control
 	private static readonly Vector2[] EnemyFrame =
 		[new(0, 8), new(20, -4), new(40, 8), new(40, 34), new(34, 40), new(6, 40), new(0, 34)];
 
-	internal readonly record struct State(Firefight.UnitKind Kind, bool Friendly, int Hp,
+	internal readonly record struct State(Firefight.UnitKind? Kind, bool Friendly, int Hp,
 		int? Actions, bool Fired, bool Ready, bool Selected);
 
 	internal State Display { get; private set; }
@@ -36,7 +37,7 @@ public partial class UnitBadge : Control
 	{
 		var frame = Display.Friendly ? FriendlyFrame : EnemyFrame;
 		var faction = Display.Friendly ? Blue : Rust;
-		bool subdued = Display.Friendly && !Display.Ready;
+		bool subdued = Display.Kind is not null && Display.Friendly && !Display.Ready;
 		DrawColoredPolygon(frame, subdued ? faction.Darkened(0.35f) : faction);
 		var outline = new Vector2[frame.Length + 1];
 		frame.CopyTo(outline, 0);
@@ -47,6 +48,7 @@ public partial class UnitBadge : Control
 
 		var icon = Display.Kind switch
 		{
+			null => BaseIcon,
 			Firefight.UnitKind.Militia => Militia,
 			Firefight.UnitKind.FieldGun => FieldGun,
 			Firefight.UnitKind.MediumTank => MediumTank,
@@ -55,7 +57,8 @@ public partial class UnitBadge : Control
 		DrawTextureRect(icon, new Rect2(4, 4, 32, 32), false, subdued ? Colors.LightGray : Colors.White);
 
 		DrawRect(new Rect2(0, 43, 40, 7), Ink);
-		DrawRect(new Rect2(2, 45, 36f * Display.Hp / Firefight.UnitMaxHp, 3), new Color("93e1ac"));
+		int maxHp = Display.Kind is null ? Firefight.BaseMaxHp : Firefight.UnitMaxHp;
+		DrawRect(new Rect2(2, 45, 36f * Display.Hp / maxHp, 3), new Color("93e1ac"));
 		if (Display.Actions is null)
 			return;
 

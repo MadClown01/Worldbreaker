@@ -63,8 +63,7 @@ public partial class BattleScene : Node3D
 	private float _shipFadeProgress;
 	private Firefight _firefight;
 	private readonly Dictionary<int, UnitPresenter> _units = new();
-	private Node3D _friendlyBase;
-	private Node3D _enemyBase;
+	private readonly Dictionary<Inspection, (Node3D Building, UnitBadge Badge)> _bases = new();
 	private Control _unitBadges;
 	private Control _unitCard;
 	private Label _unitCardTitle;
@@ -117,9 +116,9 @@ public partial class BattleScene : Node3D
 		AddSupportUnit(Firefight.UnitKind.FieldGun, deployment[1], FieldGunScene, "FieldGun", new Vector3(0.82f, 0.62f, 1.48f));
 		AddSupportUnit(Firefight.UnitKind.MediumTank, deployment[2], MediumTankScene, "MediumTank", new Vector3(1f, 0.72f, 1.58f));
 		AddSquadPresenter(_firefight.Enemy);
-		_friendlyBase = AddBase(_firefight.FriendlyBase.Tile, "FriendlyBase");
-		_enemyBase = AddBase(_firefight.EnemyBase.Tile, "EnemyBase");
-		_enemyBase.GetNode<MeshInstance3D>("FactionStripe").MaterialOverride =
+		AddBase(_firefight.FriendlyBase.Tile, Inspection.FriendlyBase);
+		var enemyBase = AddBase(_firefight.EnemyBase.Tile, Inspection.EnemyBase);
+		enemyBase.GetNode<MeshInstance3D>("FactionStripe").MaterialOverride =
 			new StandardMaterial3D { AlbedoColor = new Color("af5d42") };
 		AddOrderPreview();
 
@@ -195,10 +194,10 @@ public partial class BattleScene : Node3D
 		_orbitingShips.Visible = progress > 0f;
 	}
 
-	private UnitBadge AddBadge(int id)
+	private UnitBadge AddBadge(string name)
 	{
 		var badge = UnitBadgeScene.Instantiate<UnitBadge>();
-		badge.Name = $"Unit_{id}";
+		badge.Name = name;
 		_unitBadges.AddChild(badge);
 		return badge;
 	}
@@ -209,29 +208,32 @@ public partial class BattleScene : Node3D
 		float clearance = 0.75f * _unitBadges.Size.Y / _camera.Size;
 		var towardsCamera = _camera.GlobalBasis.Z;
 		foreach (var presenter in _units.Values)
-		{
-			var badge = presenter.Badge;
-			var anchor = presenter.Anchor;
-			badge.Visible = (anchor - GlobalPosition).Dot(towardsCamera) > 0;
-			if (!badge.Visible)
-				continue;
+			PositionBadge(presenter.Badge, presenter.Anchor);
+		foreach (var (building, badge) in _bases.Values)
+			PositionBadge(badge, building.GlobalPosition);
 
-			var centre = _camera.UnprojectPosition(anchor);
-			var position = centre - new Vector2(badge.Size.X / 2, badge.Size.Y + clearance);
-			badge.Position = position.Round();
+		void PositionBadge(UnitBadge badge, Vector3 anchor)
+		{
+			badge.Visible = (anchor - GlobalPosition).Dot(towardsCamera) > 0;
+			if (badge.Visible)
+			{
+				var centre = _camera.UnprojectPosition(anchor);
+				var position = centre - new Vector2(badge.Size.X / 2, badge.Size.Y + clearance);
+				badge.Position = position.Round();
+			}
 		}
 	}
 
 	private void AddSupportUnit(Firefight.UnitKind kind, Tile tile, PackedScene model, string name, Vector3 bounds)
 	{
 		var unit = _firefight.AddFriendlyUnit(kind, tile);
-		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[tile.Id], name, bounds, AddBadge(unit.Id)));
+		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[tile.Id], name, bounds, AddBadge($"Unit_{unit.Id}")));
 	}
 
 	private void AddSquadPresenter(Firefight.Unit unit)
 	{
 		var model = unit.Kind == Firefight.UnitKind.Militia ? MilitiaScene : InfantryScene;
-		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[unit.Tile.Id], unit.IsFriendly, AddBadge(unit.Id)));
+		_units.Add(unit.Id, new UnitPresenter(model, _tileViews[unit.Tile.Id], unit.IsFriendly, AddBadge($"Unit_{unit.Id}")));
 	}
 
 	private void OnProducePressed()
@@ -259,14 +261,16 @@ public partial class BattleScene : Node3D
 				-Mathf.Pi, Mathf.Pi));
 	}
 
-	private Node3D AddBase(Tile baseTile, string name)
+	private Node3D AddBase(Tile baseTile, Inspection inspection)
 	{
 		var up = baseTile.SurfaceNormal;
 		var west = up.Cross(Vector3.Up).Normalized();
 		var building = BaseBuildingScene.Instantiate<Node3D>();
+		string name = inspection == Inspection.FriendlyBase ? "FriendlyBase" : "EnemyBase";
 		building.Name = name;
 		building.Transform = new Transform3D(new Basis(up.Cross(west), up, west), baseTile.Center);
 		_tileViews[baseTile.Id].AddChild(building);
+		_bases.Add(inspection, (building, AddBadge($"{name}Badge")));
 		return building;
 	}
 
@@ -818,17 +822,22 @@ public partial class BattleScene : Node3D
 				showActions ? unit.ActionsRemaining : null, unit.ShotTarget is not null,
 				showActions && _firefight.HasOrders(unit), _firefight.SelectedUnit?.Id == id));
 		}
+		foreach (var (inspection, (building, badge)) in _bases)
+		{
+			bool friendly = inspection == Inspection.FriendlyBase;
+			var basis = friendly ? _firefight.FriendlyBase : _firefight.EnemyBase;
+			if (basis.Hp == 0)
+			{
+				building.QueueFree();
+				badge.QueueFree();
+				_bases.Remove(inspection);
+				continue;
+			}
+
+			badge.Refresh(new UnitBadge.State(null, friendly, basis.Hp, Actions: null,
+				Fired: false, Ready: false, Selected: _inspection == inspection));
+		}
 		UpdateBadgePositions();
-		if (_friendlyBase is not null && _firefight.FriendlyBase.Hp == 0)
-		{
-			_friendlyBase.QueueFree();
-			_friendlyBase = null;
-		}
-		if (_enemyBase is not null && _firefight.EnemyBase.Hp == 0)
-		{
-			_enemyBase.QueueFree();
-			_enemyBase = null;
-		}
 		RefreshUnitCard();
 		RefreshTiles();
 		_bombardmentButton.Disabled = _bombardmentIncoming || !_firefight.CanBombard;
@@ -862,8 +871,8 @@ public partial class BattleScene : Node3D
 		var (title, hp) = _inspection switch
 		{
 			Inspection.Unit => UnitDetails(),
-			Inspection.EnemyBase => ("Enemy base", _firefight.EnemyBase.Hp),
-			_ => ("Friendly base", _firefight.FriendlyBase.Hp)
+			Inspection.EnemyBase => (UnitNames.Base, _firefight.EnemyBase.Hp),
+			_ => (UnitNames.Base, _firefight.FriendlyBase.Hp)
 		};
 		if (hp == 0)
 		{

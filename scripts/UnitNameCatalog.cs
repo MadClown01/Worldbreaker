@@ -11,6 +11,7 @@ public partial class UnitNameCatalog : Resource
 	[Export] public string FieldGun { get; set; }
 	[Export] public string MediumTank { get; set; }
 	[Export] public string Militia { get; set; }
+	[Export] public string Base { get; set; }
 
 	public string GetDisplayName(Firefight.UnitKind kind) => kind switch
 	{

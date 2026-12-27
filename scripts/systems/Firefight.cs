@@ -10,6 +10,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public const int BombardmentDamage = 7;
 
 	public const int UnitMaxHp = 10;
+	public const int BaseMaxHp = 20;
 	public const int ActionsPerTurn = 2;
 
 	private enum Phase { Player, EnemyMoving, EnemyAiming, EnemyRecovering }
@@ -397,7 +398,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	private static Unit ApplyDamage(Unit target, int damage) => target with { Hp = Math.Max(0, target.Hp - damage) };
 
-	public sealed record Base(Tile Tile, int Hp = 20)
+	public sealed record Base(Tile Tile, int Hp = BaseMaxHp)
 	{
 		public Base TakeDamage(int damage) => this with { Hp = Math.Max(0, Hp - damage) };
 	}

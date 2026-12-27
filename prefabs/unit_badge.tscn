@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/units/militia.svg" id="2_militia"]
 [ext_resource type="Texture2D" path="res://assets/ui/units/field_gun.svg" id="3_gun"]
 [ext_resource type="Texture2D" path="res://assets/ui/units/medium_tank.svg" id="4_tank"]
+[ext_resource type="Texture2D" path="res://assets/ui/units/base.svg" id="5_base"]
 
 [node name="UnitBadge" type="Control"]
 offset_right = 40.0
@@ -15,3 +16,4 @@ Infantry = ExtResource("2_infantry")
 Militia = ExtResource("2_militia")
 FieldGun = ExtResource("3_gun")
 MediumTank = ExtResource("4_tank")
+BaseIcon = ExtResource("5_base")
