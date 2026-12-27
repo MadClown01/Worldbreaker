@@ -21,4 +21,5 @@ Godot 4.8 project using C# and .NET 10. See [ARCHITECTURE.md](ARCHITECTURE.md) f
 - Avoid subagents unless explicitly requested.
 - Read only relevant files and avoid redundant investigation.
 - Keep responses concise.
+- Present each generated image with its own adjacent caption identifying the concept. Images can display out of order, so avoid separate numbered caption lists.
 - Verify changes using the most targeted checks available.
