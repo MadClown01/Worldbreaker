@@ -19,6 +19,32 @@ public class BattleSelectionTest
 		await WithBattle(scene => CheckSelection(scene, baseName, title, health));
 
 	[TestCase]
+	public async Task BadgeStaysAboveUnitAtHeadingAndTopEdge() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var anchor = scene.GetNode<Node3D>("Area3D/InfantrySquad").GlobalPosition;
+		var badges = scene.GetNode<Control>("BattleHud/UnitBadges");
+		var badge = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Selected);
+		var heading = scene.GetNode<Label>("BattleHud/TurnLabel").GetRect();
+		var tree = scene.GetTree();
+		camera.Size = 9;
+		camera.FocusOn(scene.GlobalPosition, anchor - scene.GlobalPosition);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		var offset = badge.Position - camera.UnprojectPosition(anchor);
+
+		foreach (float top in new[] { heading.Position.Y, -badge.Size.Y / 2 })
+		{
+			var target = new Vector2(heading.GetCenter().X, top - offset.Y);
+			camera.GlobalPosition += anchor - camera.ProjectPosition(target, camera.ToLocal(anchor).Z * -1);
+			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+			AssertBool(badge.Visible).IsTrue();
+			AssertBool(Mathf.Abs(badge.Position.Y - top) <= 1).IsTrue();
+			AssertBool(badge.GetRect().End.Y < camera.UnprojectPosition(anchor).Y).IsTrue();
+		}
+	});
+
+	[TestCase]
 	public async Task WaitingAndProducingInfantryUpdateBadges() => await WithBattle(async scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");

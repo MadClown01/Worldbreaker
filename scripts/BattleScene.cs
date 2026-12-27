@@ -205,7 +205,6 @@ public partial class BattleScene : Node3D
 	{
 		// Leave room for the formation above the projected tile centre.
 		float clearance = 0.75f * _unitBadges.Size.Y / _camera.Size;
-		var heading = _turnLabel.GetRect().Grow(6);
 		var towardsCamera = _camera.GlobalBasis.Z;
 		foreach (var presenter in _units.Values)
 		{
@@ -217,8 +216,6 @@ public partial class BattleScene : Node3D
 
 			var centre = _camera.UnprojectPosition(anchor);
 			var position = centre - new Vector2(badge.Size.X / 2, badge.Size.Y + clearance);
-			if (position.Y < 6 || heading.Intersects(new Rect2(position, badge.Size)))
-				position.Y = centre.Y + clearance;
 			badge.Position = position.Round();
 		}
 	}
