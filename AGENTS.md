@@ -23,3 +23,13 @@ Godot 4.8 project using C# and .NET 10. See [ARCHITECTURE.md](ARCHITECTURE.md) f
 - Keep responses concise.
 - Present each generated image with its own adjacent caption identifying the concept. Images can display out of order, so avoid separate numbered caption lists.
 - Verify changes using the most targeted checks available.
+
+## Definition of done
+
+Before completing an implementation task:
+
+- Review the diff for unintended changes and unnecessary complexity.
+- Add or update automated tests for changed behaviour where practical.
+- Run the build, formatting check and relevant GdUnit4 tests.
+- Update affected documentation.
+- Report verification results, remaining risks and concise manual checks.
