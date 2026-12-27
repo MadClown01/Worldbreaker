@@ -1,0 +1,23 @@
+using System;
+using Godot;
+using Worldbreaker.Systems;
+
+namespace Worldbreaker;
+
+[GlobalClass]
+public partial class UnitNameCatalog : Resource
+{
+	[Export] public string Infantry { get; set; }
+	[Export] public string FieldGun { get; set; }
+	[Export] public string MediumTank { get; set; }
+	[Export] public string Militia { get; set; }
+
+	public string GetDisplayName(Firefight.UnitKind kind) => kind switch
+	{
+		Firefight.UnitKind.Infantry => Infantry,
+		Firefight.UnitKind.FieldGun => FieldGun,
+		Firefight.UnitKind.MediumTank => MediumTank,
+		Firefight.UnitKind.Militia => Militia,
+		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+	};
+}

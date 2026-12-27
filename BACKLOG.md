@@ -6,7 +6,7 @@
 - [x] Implement mesh construction from a tile's centre and vertices.
 - [x] Connect one tile model to its view using the [scene wiring](ARCHITECTURE.md#scene-wiring).
 - [x] Build a spherical board of hexes and pentagons with a working orbit camera.
-- [x] Place friendly infantry on one hex and enemy infantry on the other.
+- [x] Place one Assault Infantry squad per side on separate hexes.
 - [x] Select the friendly unit and indicate the enemy as a valid target.
 - [ ] Playtest in the Godot editor and confirm that firing at the enemy visibly reduces its HP.
 - [ ] Playtest End Turn and confirm that the enemy's shot lowers friendly HP before control returns.

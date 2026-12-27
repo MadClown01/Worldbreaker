@@ -22,6 +22,7 @@
 [ext_resource type="PackedScene" path="res://prefabs/field_gun.tscn" id="19_field_gun"]
 [ext_resource type="PackedScene" path="res://prefabs/unit_badge.tscn" id="21_badge"]
 [ext_resource type="PackedScene" path="res://prefabs/medium_tank.tscn" id="20_medium_tank"]
+[ext_resource type="Resource" path="res://resources/unit_names.tres" id="22_unit_names"]
 
 [sub_resource type="Shader" id="Shader_orbital_trail"]
 code = "shader_type spatial;
@@ -134,6 +135,7 @@ InfantryScene = ExtResource("18_infantry")
 MilitiaScene = ExtResource("18_militia")
 FieldGunScene = ExtResource("19_field_gun")
 MediumTankScene = ExtResource("20_medium_tank")
+UnitNames = ExtResource("22_unit_names")
 OrbitalTrailMaterial = SubResource("ShaderMaterial_orbital_trail")
 OrbitalShellGlow = SubResource("ShaderMaterial_orbital_shell_glow")
 
@@ -250,7 +252,6 @@ theme_override_font_sizes/font_size = 16
 [node name="ProduceButton" type="Button" parent="BattleHud/UnitCard/Details"]
 visible = false
 layout_mode = 2
-text = "Produce Infantry"
 
 [node name="FleetAbilities" type="PanelContainer" parent="BattleHud"]
 anchor_left = 1.0

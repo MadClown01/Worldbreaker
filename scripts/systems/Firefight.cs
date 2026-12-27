@@ -411,12 +411,5 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		public bool IsAlive => Hp > 0;
 		public int Damage => Kind == UnitKind.Militia ? 2 : 3;
 		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank => 2, _ => 1 };
-		public string Name => Kind switch
-		{
-			UnitKind.Militia => "Militia",
-			UnitKind.FieldGun => "Field gun",
-			UnitKind.MediumTank => "Medium tank",
-			_ => IsFriendly ? "Friendly infantry" : "Enemy infantry"
-		};
 	}
 }

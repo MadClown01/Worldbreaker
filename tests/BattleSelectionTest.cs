@@ -12,7 +12,7 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class BattleSelectionTest
 {
-	[TestCase("", "Enemy infantry", "10 HP")]
+	[TestCase("", "Assault Infantry", "10 HP")]
 	[TestCase("FriendlyBase", "Friendly base", "20 HP")]
 	[TestCase("EnemyBase", "Enemy base", "20 HP")]
 	public async Task SelectingAnotherEntityClearsFriendlyOrders(string baseName, string title, string health) =>
@@ -69,6 +69,7 @@ public class BattleSelectionTest
 		var building = (Node3D)scene.FindChild("FriendlyBase", owned: false);
 		await Click(camera, building.GetNode<Node3D>("Roof").GlobalPosition);
 		var produce = hud.GetNode<Button>("UnitCard/Details/ProduceButton");
+		AssertString(produce.Text).IsEqual("Produce Assault Infantry");
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
 		produce.EmitSignal(BaseButton.SignalName.Pressed);
 		AssertInt(badges.GetChildCount()).IsEqual(5);
@@ -165,6 +166,7 @@ public class BattleSelectionTest
 		AssertInt(badges.Select(b => b.Display.Kind).Distinct().Count()).IsEqual(3);
 
 		await ClickTile(camera, friendly);
+		AssertString(card.GetNode<Label>("Details/Title").Text).IsEqual("Assault Infantry");
 		var destination = scene.GetChildren().OfType<TileView>()
 			.First(tile => tile != friendly && tile.InputRayPickable && friendly.Data.NeighborIds.Contains(tile.Data.Id)
 				&& !deployment.Contains(tile));

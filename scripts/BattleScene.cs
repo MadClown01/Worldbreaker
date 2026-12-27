@@ -17,6 +17,7 @@ public partial class BattleScene : Node3D
 	[Export] public PackedScene MilitiaScene { get; set; }
 	[Export] public PackedScene FieldGunScene { get; set; }
 	[Export] public PackedScene MediumTankScene { get; set; }
+	[Export] public UnitNameCatalog UnitNames { get; set; }
 	[Export] public Material OrbitalTrailMaterial { get; set; }
 	[Export] public Material OrbitalShellGlow { get; set; }
 
@@ -130,6 +131,7 @@ public partial class BattleScene : Node3D
 		_endTurnButton = GetNode<Button>("BattleHud/EndTurnButton");
 		_waitButton = GetNode<Button>("BattleHud/WaitButton");
 		_produceButton = _unitCard.GetNode<Button>("Details/ProduceButton");
+		_produceButton.Text = $"Produce {UnitNames.GetDisplayName(Firefight.UnitKind.Infantry)}";
 		var fleetAbilities = GetNode<Control>("BattleHud/FleetAbilities");
 		_bombardmentButton = fleetAbilities.GetNode<Button>("Abilities/BombardmentButton");
 		_bombardmentStatus = fleetAbilities.GetNode<Label>("Abilities/BombardmentStatus");
@@ -876,7 +878,7 @@ public partial class BattleScene : Node3D
 	private (string Name, int Hp) UnitDetails()
 	{
 		var unit = _firefight.GetUnit(_inspectedUnitId);
-		return (unit.Name, unit.Hp);
+		return (UnitNames.GetDisplayName(unit.Kind), unit.Hp);
 	}
 
 	private void RefreshTiles()

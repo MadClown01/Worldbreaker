@@ -7,7 +7,7 @@ Replace floating unit text with tactical badges. At normal zoom, players should 
 - [x] Draw three original off-white SVG silhouettes in `assets/ui/units/` on a common 32 × 32 grid. Use a helmet for infantry, a spoked wheel with an elevated barrel for the field gun and a low tracked hull with a turret for the medium tank. Check that the gun and tank remain distinct at 20 px.
 - [x] Build `prefabs/unit_badge.tscn` with a C# `UnitBadge` control. Start with a 40 px square face, dark outline, chamfered corners, a thin HP bar below and two friendly AP diamonds. Reserve an outer white outline for selection.
 - [x] Use the same symbol on both sides. Match the infantry colours in [UnitPresenter](scripts/UnitPresenter.cs) with steel blue (#4c69a0) for friendly units and burnt orange (#af5d42) for enemies. Give enemies a pointed top so side remains readable in greyscale.
-- [x] Preview the three starting units and enemy infantry at normal zoom. Check contrast over bright and dark terrain and leave model silhouettes and facing visible. Settle the icon shapes before producing larger artwork.
+- [x] Preview the three starting units and the opposing Assault Infantry squad at normal zoom. Check contrast over bright and dark terrain and leave model silhouettes and facing visible. Settle the icon shapes before producing larger artwork.
 
 ## 2. Replace the labels with live badges
 
