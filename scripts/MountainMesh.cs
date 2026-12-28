@@ -5,71 +5,144 @@ namespace Worldbreaker.UI;
 
 internal static class MountainMesh
 {
-	private const int PeakCount = 3;
+	private const int Rings = 16;
+	private const float SummitHeight = 0.82f;
+	private const float MassifScale = 1.10f;
 
 	public static ArrayMesh Build(TileModel tile, float faceScale)
 	{
-		var random = new RandomNumberGenerator { Seed = 913UL + (ulong)tile.Id };
-		var surface = new SurfaceTool();
-		surface.Begin(Mesh.PrimitiveType.Triangles);
-		var normal = tile.SurfaceNormal;
-		var center = tile.Center;
-		var rim = new Vector3[tile.Vertices.Count * 2];
-		for (int i = 0; i < tile.Vertices.Count; i++)
+		using var random = new RandomNumberGenerator { Seed = 913UL + (ulong)tile.Id };
+		using var erosion = new FastNoiseLite { Seed = tile.Id, Frequency = 2.4f, FractalOctaves = 2 };
+		var axis = Vector2.Right.Rotated(random.Randf() * Mathf.Tau);
+		var summit = new Vector2(random.RandfRange(-0.15f, 0.02f), random.RandfRange(-0.16f, 0f));
+		var west = new Vector2(-0.47f, random.RandfRange(0.13f, 0.32f));
+		var east = new Vector2(0.45f, random.RandfRange(-0.22f, 0.11f));
+		var shoulder = summit + new Vector2(0.19f, 0.34f);
+		int sides = tile.Vertices.Count;
+		var positions = new Vector3[1 + sides * Rings * (Rings + 1) / 2];
+		var coordinates = new Vector2[positions.Length];
+		var indices = new int[3 * sides * Rings * Rings];
+		int cursor = 0;
+
+		// Subdivide the same fan as the tile face. Adjacent sectors share their entire seam.
+		void Place(int index, Vector3 ground, Vector2 point, float radius)
 		{
-			var corner = tile.Vertices[i];
-			var midpoint = corner.Lerp(tile.Vertices[(i + 1) % tile.Vertices.Count], 0.5f);
-			rim[i * 2] = center.Lerp(corner, faceScale * random.RandfRange(0.63f, 0.83f)) - normal * 0.01f;
-			rim[i * 2 + 1] = center.Lerp(midpoint, faceScale * random.RandfRange(0.67f, 0.83f)) - normal * 0.01f;
+			var p = new Vector2(point.Dot(axis), point.Cross(axis)) / MassifScale;
+			// Displace the rock faces together so adjacent ridges share the same fractures.
+			var offset = new Vector2(erosion.GetNoise2D(p.X, p.Y), erosion.GetNoise2D(p.X + 5f, p.Y));
+			p += offset * 0.075f;
+
+			// Broad, angular faces meet at the summit. Narrower spurs fork below the snowline.
+			float relief = Peak((p - summit) * 0.84f, 1.04f);
+			relief = Mathf.Max(relief, Peak((p - west).Rotated(0.8f), 0.74f));
+			relief = Mathf.Max(relief, Peak((p - east).Rotated(-1.1f), 0.81f));
+			relief = Mathf.Max(relief, Spur(p, summit, shoulder, 0.96f, 0.65f));
+			relief = Mathf.Max(relief, Spur(p, shoulder, new Vector2(-0.09f, 0.75f), 0.65f, 0.12f));
+			relief = Mathf.Max(relief, Spur(p, shoulder, new Vector2(0.59f, 0.51f), 0.65f, 0.19f));
+			relief = Mathf.Max(relief, Spur(p, summit, new Vector2(-0.43f, -0.63f), 0.97f, 0.22f));
+			relief = Mathf.Max(relief, Spur(p, east, new Vector2(0.27f, -0.72f), 0.76f, 0.15f));
+			relief = Mathf.Max(relief, Spur(p, west, new Vector2(-0.72f, -0.22f), 0.68f, 0.16f));
+			relief = Mathf.Max(relief, 0.49f - 0.57f * radius / MassifScale + offset.Y * 0.10f);
+			float fade = 1f - Mathf.SmoothStep(0.82f, 1f, radius);
+			float elevation = Mathf.Clamp(relief, 0f, 1f) * fade;
+			coordinates[index] = new Vector2(0f, elevation);
+			positions[index] = ground + tile.SurfaceNormal * (SummitHeight * elevation - 0.008f);
 		}
 
-		int firstEdge = random.RandiRange(0, rim.Length - 1);
-		int dominantPeak = random.RandiRange(0, PeakCount - 1);
-		float tallest = random.RandfRange(0.54f, 0.78f);
-		var valley = center + normal * 0.13f;
-		var saddles = new Vector3[PeakCount];
-		for (int i = 0; i < PeakCount; i++)
+		Place(0, tile.Center, Vector2.Zero, 0f);
+		for (int ring = 1; ring <= Rings; ring++)
 		{
-			int edge = (firstEdge + i * rim.Length / PeakCount) % rim.Length;
-			saddles[i] = center.Lerp(rim[edge], 0.45f) + normal * random.RandfRange(0.12f, 0.19f);
-		}
-
-		// Each peak occupies a wedge of the footprint and shares its saddles with the neighbouring peaks.
-		var foothill = new Color(0.36f, 0.35f, 0.31f);
-		var rock = new Color(0.54f, 0.53f, 0.49f);
-		var peak = new Color(0.69f, 0.68f, 0.63f);
-		for (int i = 0; i < PeakCount; i++)
-		{
-			int start = firstEdge + i * rim.Length / PeakCount;
-			int end = firstEdge + (i + 1) * rim.Length / PeakCount;
-			int middle = (start + end) / 2;
-			float blend = (start + end) % 2 * 0.5f;
-			var outerMiddle = rim[middle % rim.Length].Lerp(rim[(middle + 1) % rim.Length], blend);
-			float height = i == dominantPeak ? tallest : tallest * random.RandfRange(0.65f, 0.85f);
-			var summit = center.Lerp(outerMiddle, random.RandfRange(0.42f, 0.60f)) + normal * height;
-
-			for (int edge = start; edge < end; edge++)
+			float radius = (float)ring / Rings;
+			for (int step = 0; step < sides * ring; step++)
 			{
-				var slope = foothill.Lerp(rock, random.RandfRange(0.20f, 0.60f));
-				AddFace(surface, rim[edge % rim.Length], rim[(edge + 1) % rim.Length], summit, slope);
-			}
+				int side = step / ring;
+				int column = step % ring;
+				float t = (float)column / ring;
+				var edge = tile.Vertices[side].Lerp(tile.Vertices[(side + 1) % sides], t);
+				var ground = tile.Center.Lerp(edge, faceScale * radius);
+				var start = Vector2.Right.Rotated(side * Mathf.Tau / sides);
+				var end = Vector2.Right.Rotated((side + 1) * Mathf.Tau / sides);
+				int outer = Index(sides, ring, step);
+				Place(outer, ground, start.Lerp(end, t) * radius, radius);
 
-			var leadingSaddle = saddles[i];
-			var trailingSaddle = saddles[(i + 1) % PeakCount];
-			AddFace(surface, rim[end % rim.Length], trailingSaddle, summit, rock);
-			AddFace(surface, trailingSaddle, valley, summit, rock.Lerp(peak, 0.35f));
-			AddFace(surface, valley, leadingSaddle, summit, rock.Lerp(peak, 0.55f));
-			AddFace(surface, leadingSaddle, rim[start % rim.Length], summit, rock);
+				int inner = Index(sides, ring - 1, step - side);
+				int next = Index(sides, ring, step + 1);
+				indices[cursor++] = inner;
+				indices[cursor++] = outer;
+				indices[cursor++] = next;
+				if (column < ring - 1)
+				{
+					indices[cursor++] = inner;
+					indices[cursor++] = next;
+					indices[cursor++] = Index(sides, ring - 1, step - side + 1);
+				}
+			}
 		}
-		return surface.Commit();
+
+		return Shade(positions, coordinates, indices, tile.SurfaceNormal);
 	}
 
-	private static void AddFace(SurfaceTool surface, Vector3 a, Vector3 b, Vector3 c, Color color)
+	private static float Peak(Vector2 offset, float height)
 	{
-		surface.SetNormal((c - a).Cross(b - a).Normalized());
-		surface.SetColor(color);
-		surface.AddVertex(a);
-		surface.AddVertex(b);
-		surface.AddVertex(c);
+		float cliff = Mathf.Max(2.15f * offset.X, -1.65f * offset.X);
+		float slope = Mathf.Max(1.48f * offset.Y, -2.05f * offset.Y);
+		return height - Mathf.Max(cliff, slope) - 0.52f * Mathf.Min(cliff, slope);
+	}
+
+	private static float Spur(Vector2 point, Vector2 start, Vector2 end, float top, float foot)
+	{
+		var span = end - start;
+		float t = Mathf.Clamp((point - start).Dot(span) / span.LengthSquared(), 0f, 1f);
+		return Mathf.Lerp(top, foot, t) - 1.92f * point.DistanceTo(start + span * t);
+	}
+
+	private static int Index(int sides, int ring, int step) =>
+		ring == 0 ? 0 : 1 + sides * ring * (ring - 1) / 2 + step % (sides * ring);
+
+	private static ArrayMesh Shade(Vector3[] positions, Vector2[] coordinates, int[] indices, Vector3 up)
+	{
+		var normals = new Vector3[positions.Length];
+		var curvature = new float[positions.Length];
+		for (int i = 0; i < indices.Length; i += 3)
+		{
+			int a = indices[i];
+			int b = indices[i + 1];
+			int c = indices[i + 2];
+			var normal = (positions[c] - positions[a]).Cross(positions[b] - positions[a]).Normalized();
+			float mean = (coordinates[a].Y + coordinates[b].Y + coordinates[c].Y) / 3f;
+			for (int j = i; j < i + 3; j++)
+			{
+				int vertex = indices[j];
+				normals[vertex] += normal;
+				curvature[vertex] += coordinates[vertex].Y - mean;
+			}
+		}
+
+		// Bake dark cuts and pale exposed ribs so the relief survives ambient light on the far hemisphere.
+		var key = (Mathf.Abs(up.Y) > 0.95f ? Vector3.Right : Vector3.Up).Cross(up).Normalized();
+		var shale = new Color("242328");
+		var iron = new Color("655d53");
+		var granite = new Color("afa38b");
+		var colors = new Color[positions.Length];
+		for (int i = 0; i < colors.Length; i++)
+		{
+			normals[i] = normals[i].Normalized();
+			float exposure = Mathf.SmoothStep(-0.15f, 0.22f, curvature[i]);
+			float light = Mathf.SmoothStep(-0.4f, 0.5f, normals[i].Dot(key));
+			coordinates[i].X = light;
+			var rock = iron.Lerp(granite, light * 0.75f + normals[i].Dot(up) * 0.25f);
+			colors[i] = new Color(shale.Lerp(rock, 0.29f + 0.71f * exposure).SrgbToLinear(), exposure);
+		}
+
+		using var arrays = new Godot.Collections.Array();
+		arrays.Resize((int)Mesh.ArrayType.Max);
+		arrays[(int)Mesh.ArrayType.Vertex] = positions;
+		arrays[(int)Mesh.ArrayType.Normal] = normals;
+		arrays[(int)Mesh.ArrayType.Color] = colors;
+		arrays[(int)Mesh.ArrayType.TexUV] = coordinates;
+		arrays[(int)Mesh.ArrayType.Index] = indices;
+		var mesh = new ArrayMesh();
+		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+		return mesh;
 	}
 }

@@ -27,7 +27,7 @@ namespace Worldbreaker.UI
 				TerrainType.City => new Color("766e63"),
 				TerrainType.Ice => new Color(0.62f, 0.79f, 0.89f).Lerp(new Color(0.83f, 0.92f, 0.97f), variation),
 				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
-				TerrainType.Mountain => new Color(0.31f, 0.31f, 0.28f).Lerp(new Color(0.48f, 0.46f, 0.41f), variation),
+				TerrainType.Mountain => new Color("47433e"),
 				_ => new Color(0.22f, 0.36f, 0.12f).Lerp(new Color(0.31f, 0.46f, 0.18f), variation)
 			};
 			_material = new StandardMaterial3D
@@ -79,11 +79,7 @@ namespace Worldbreaker.UI
 				{
 					Name = "Mountain",
 					Mesh = MountainMesh.Build(Data, FaceScale),
-					MaterialOverride = new StandardMaterial3D
-					{
-						VertexColorUseAsAlbedo = true,
-						Roughness = 0.95f
-					}
+					MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/mountain.gdshader") }
 				});
 			}
 		}

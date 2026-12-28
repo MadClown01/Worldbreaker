@@ -10,6 +10,42 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class HexasphereTest
 {
+	[TestCase(true)]
+	[TestCase(false)]
+	public void MountainFacesPointOutwardAndStayBelowBombardment(bool pentagon)
+	{
+		var tile = Hexasphere.Create(3, 6f).First(tile => tile.IsPentagon == pentagon);
+		using var mesh = UI.MountainMesh.Build(tile, 0.965f);
+		var faces = mesh.GetFaces();
+		AssertBool(faces.Length > 0 && faces.Length <= 3 * 1536).IsTrue();
+		float summit = faces.Max(point => (point - tile.Center).Dot(tile.SurfaceNormal));
+		AssertBool(summit > 0.68f && summit < 0.82f).IsTrue();
+		for (int i = 0; i < faces.Length; i += 3)
+		{
+			var normal = (faces[i + 2] - faces[i]).Cross(faces[i + 1] - faces[i]);
+			AssertBool(normal.Dot(tile.SurfaceNormal) > 0f).IsTrue();
+		}
+	}
+
+	[TestCase(36)]
+	[TestCase(84)]
+	[TestCase(91)]
+	public void MountainHasOneDominantSummitAboveWideFoothills(int id)
+	{
+		var tile = Hexasphere.Create(3, 6f)[id];
+		using var mesh = UI.MountainMesh.Build(tile, 0.965f);
+		var up = tile.SurfaceNormal;
+		var offsets = mesh.GetFaces().Distinct().Select(point => point - tile.Center).ToArray();
+		var summit = offsets.MaxBy(offset => offset.Dot(up));
+		float radius = tile.Vertices.Average(point => (point - tile.Center).Slide(up).Length());
+		float shoulder = offsets.Where(offset => (offset - summit).Slide(up).Length() > radius * 0.34f)
+			.Max(offset => offset.Dot(up));
+		AssertBool(summit.Dot(up) > shoulder + 0.08f).IsTrue();
+		AssertBool(shoulder > 0.35f).IsTrue();
+		var foothills = offsets.Where(offset => offset.Dot(up) > 0.12f).Select(offset => offset.Slide(up)).ToArray();
+		AssertBool(foothills.Any(a => foothills.Any(b => a.DistanceTo(b) > 1.3f * radius))).IsTrue();
+	}
+
 	[TestCase(2, 42)]
 	[TestCase(3, 92)]
 	public void SubdivisionMakesAClosedSphereWithTwelvePentagons(int frequency, int expectedCount)
