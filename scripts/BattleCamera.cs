@@ -17,19 +17,22 @@ public partial class BattleCamera : Camera3D
 	private const float ZoomStep = 1.16f;
 	private const float DragThresholdPixels = 6f;
 	private const float DragRadiansPerPixel = 0.004f;
+	private const float MaximumTilt = 75f * Mathf.Pi / 180f;
 	private const float InertiaDamping = 3.2f;
 	private const float MaxDragSpeed = 4f;
 	private const float MinCoastSpeed = 0.025f;
 	private const ulong ReleaseWindowMs = 110;
 
+	public float PlanetRadius { get; set; }
 	public float AtmosphereBlend => 1f - Mathf.SmoothStep(6f, MaximumSize, Size);
 	public bool IsAtMaximumZoomOut => Size >= MaximumSize;
-	public bool IsDragging => _pointerDown && _dragging;
+	public bool IsDragging => _heldButton.HasValue && _dragging;
 
 	private Vector3 _planetCenter;
+	private float _tilt;
 	private float _latitude;
 	private float _longitude;
-	private bool _pointerDown;
+	private MouseButton? _heldButton;
 	private bool _dragging;
 	private Vector2 _pendingDrag;
 	private Vector2 _dragVelocity;
@@ -38,6 +41,7 @@ public partial class BattleCamera : Camera3D
 	public void FocusOn(Vector3 planetCenter, Vector3 surfaceDirection)
 	{
 		_planetCenter = planetCenter;
+		_tilt = 0f;
 		_dragVelocity = Vector2.Zero;
 		var direction = surfaceDirection.Normalized();
 		_latitude = ClampLatitude(Mathf.Asin(direction.Y));
@@ -64,12 +68,12 @@ public partial class BattleCamera : Camera3D
 			"camera_orbit_north", "camera_orbit_south");
 		if (direction != Vector2.Zero)
 		{
-			if (!_pointerDown)
+			if (!_heldButton.HasValue)
 				_dragVelocity = Vector2.Zero;
 			float step = OrbitSpeed * (float)delta;
 			RotateOrbit(direction.X * step, -direction.Y * step);
 		}
-		else if (!_pointerDown && _dragVelocity != Vector2.Zero)
+		else if (!_heldButton.HasValue && _dragVelocity != Vector2.Zero)
 		{
 			Coast((float)delta);
 		}
@@ -77,16 +81,16 @@ public partial class BattleCamera : Camera3D
 
 	public override void _Input(InputEvent @event)
 	{
-		if (!_pointerDown)
+		if (_heldButton is not MouseButton held)
 			return;
 
-		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } release)
+		if (@event is InputEventMouseButton { Pressed: false } release && release.ButtonIndex == held)
 		{
-			_pointerDown = false;
+			_heldButton = null;
 			if (!_dragging || Time.GetTicksMsec() - _lastDragMotionMs > ReleaseWindowMs)
 				_dragVelocity = Vector2.Zero;
 			GetViewport().SetInputAsHandled();
-			if (!_dragging)
+			if (held == MouseButton.Left && !_dragging)
 				SurfaceClicked?.Invoke(release.Position, MouseButton.Left);
 			return;
 		}
@@ -111,6 +115,14 @@ public partial class BattleCamera : Camera3D
 			offset = _pendingDrag;
 		}
 
+		if (held == MouseButton.Middle)
+		{
+			_tilt = Mathf.Clamp(_tilt + offset.Y * DragRadiansPerPixel, 0f, MaximumTilt);
+			UpdateOrbit();
+			GetViewport().SetInputAsHandled();
+			return;
+		}
+
 		RotateOrbit(-offset.X * DragRadiansPerPixel, offset.Y * DragRadiansPerPixel);
 		float sampleSeconds = Mathf.Clamp(sampleMs / 1000f, 1f / 120f, 0.06f);
 		var velocity = new Vector2(-motion.ScreenRelative.X, motion.ScreenRelative.Y)
@@ -124,29 +136,43 @@ public partial class BattleCamera : Camera3D
 	{
 		if (what == NotificationApplicationFocusOut)
 		{
-			_pointerDown = false;
+			_heldButton = null;
 			_dragVelocity = Vector2.Zero;
 		}
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
+		if (@event is InputEventKey { Keycode: Key.Backspace, Pressed: true, Echo: false })
+		{
+			_tilt = 0f;
+			_dragVelocity = Vector2.Zero;
+			if (_heldButton == MouseButton.Middle)
+				_heldButton = null;
+			UpdateOrbit();
+			GetViewport().SetInputAsHandled();
+			return;
+		}
+
 		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } order)
 		{
-			if (!_pointerDown)
+			if (!_heldButton.HasValue)
 				SurfaceClicked?.Invoke(order.Position, MouseButton.Right);
 			GetViewport().SetInputAsHandled();
 			return;
 		}
 
-		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle, Pressed: true } press)
 		{
-			_pointerDown = true;
+			GetViewport().SetInputAsHandled();
+			if (_heldButton.HasValue)
+				return;
+
+			_heldButton = press.ButtonIndex;
 			_dragging = false;
 			_pendingDrag = Vector2.Zero;
 			_dragVelocity = Vector2.Zero;
 			_lastDragMotionMs = Time.GetTicksMsec();
-			GetViewport().SetInputAsHandled();
 			return;
 		}
 
@@ -191,7 +217,8 @@ public partial class BattleCamera : Camera3D
 		float latitudeCosine = Mathf.Cos(_latitude);
 		var outward = new Vector3(Mathf.Sin(_longitude) * latitudeCosine, Mathf.Sin(_latitude),
 			Mathf.Cos(_longitude) * latitudeCosine);
-		var basis = Basis.LookingAt(-outward, Vector3.Up);
-		GlobalTransform = new Transform3D(basis, _planetCenter + outward * OrbitDistance);
+		var focus = _planetCenter + outward * PlanetRadius;
+		var basis = Basis.LookingAt(-outward, Vector3.Up) * new Basis(Vector3.Right, _tilt);
+		GlobalTransform = new Transform3D(basis, focus + basis.Z * (OrbitDistance - PlanetRadius));
 	}
 }

@@ -103,6 +103,7 @@ public partial class BattleScene : Node3D
 			friendlyBaseTile, tiles[EnemyBaseTileId], generatorTile);
 		_camera = GetNode<BattleCamera>("Camera3D");
 		var startingView = deployment.Aggregate(friendlyBaseTile.SurfaceNormal, (view, tile) => view + tile.SurfaceNormal);
+		_camera.PlanetRadius = PlanetRadius;
 		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
 		_camera.SurfaceClicked += QueueTileClick;
 		_camera.ProcessPriority = ProcessPriority - 1;

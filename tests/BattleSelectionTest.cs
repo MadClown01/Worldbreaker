@@ -14,6 +14,44 @@ namespace Worldbreaker.Tests;
 public class BattleSelectionTest
 {
 	[TestCase]
+	public async Task MiddleDragTiltsAroundSurfaceAndBackspaceRestoresView() => await WithBattle(scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var original = camera.GlobalTransform;
+		var normal = original.Basis.Z;
+		var focus = scene.GlobalPosition + normal * camera.PlanetRadius;
+		camera.Size = 4f;
+		int clicks = 0;
+		camera.SurfaceClicked += (_, _) => clicks++;
+
+		DragMiddle(camera, 500);
+		AssertBool(Mathf.IsEqualApprox(normal.AngleTo(camera.GlobalBasis.Z), Mathf.DegToRad(75f))).IsTrue();
+		AssertBool(camera.UnprojectPosition(focus).DistanceTo(camera.GetViewport().GetVisibleRect().GetCenter()) < 0.1f).IsTrue();
+		DragMiddle(camera, -500);
+		AssertBool(camera.GlobalTransform.IsEqualApprox(original)).IsTrue();
+		DragMiddle(camera, 100);
+		AssertBool(Mathf.IsEqualApprox(normal.AngleTo(camera.GlobalBasis.Z), 0.4f)).IsTrue();
+		using var reset = new InputEventKey { Keycode = Key.Backspace, Pressed = true };
+		camera._UnhandledInput(reset);
+		AssertBool(camera.GlobalTransform.IsEqualApprox(original)).IsTrue();
+		AssertFloat(camera.Size).IsEqual(4f);
+		AssertInt(clicks).IsEqual(0);
+		return Task.CompletedTask;
+	});
+
+	private static void DragMiddle(BattleCamera camera, float pixels)
+	{
+		using var button = new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Pressed = true };
+		using var motion = new InputEventMouseMotion { ScreenRelative = Vector2.Down * pixels };
+		camera._UnhandledInput(button);
+		camera._Input(motion);
+		AssertBool(camera.IsDragging).IsTrue();
+		button.Pressed = false;
+		camera._Input(button);
+		AssertBool(camera.IsDragging).IsFalse();
+	}
+
+	[TestCase]
 	public async Task StartingInfantryHasLandRouteToEveryEnemyCity() => await WithBattle(scene =>
 	{
 		var tiles = scene.GetChildren().OfType<TileView>().ToDictionary(view => view.Data.Id);

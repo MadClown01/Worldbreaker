@@ -15,4 +15,5 @@
 
 ## Scene wiring
 
-- The orbit camera distinguishes clicks from drags. The [battle scene](scripts/BattleScene.cs) raycasts during the physics update, using left-click for selection or bombardment targeting and right-click for movement or shooting orders.
+- Left-drag orbits the planet. Middle-drag down tilts up to 75° around the centred surface point. Drag up to reduce tilt or press Backspace to restore top-down at the same location and zoom.
+- The [battle scene](scripts/BattleScene.cs) raycasts during the physics update, using left-click for selection or bombardment targeting and right-click for movement or shooting orders.
