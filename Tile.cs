@@ -15,6 +15,7 @@ namespace Worldbreaker.UI
 		private const float FaceScale = 0.965f;
 		private StandardMaterial3D _material;
 		private MeshInstance3D _cityCenter;
+		private MeshInstance3D _cityPaving;
 		private StandardMaterial3D _cityOutline;
 
 		public void Setup(TileModel data)
@@ -23,7 +24,7 @@ namespace Worldbreaker.UI
 			float variation = (data.Id * 7 % 13) / 12f;
 			BaseColor = data.Terrain switch
 			{
-				TerrainType.City => new Color("536471"),
+				TerrainType.City => new Color("766e63"),
 				TerrainType.Ice => new Color(0.62f, 0.79f, 0.89f).Lerp(new Color(0.83f, 0.92f, 0.97f), variation),
 				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
 				TerrainType.Mountain => new Color(0.31f, 0.31f, 0.28f).Lerp(new Color(0.48f, 0.46f, 0.41f), variation),
@@ -58,11 +59,7 @@ namespace Worldbreaker.UI
 			}
 			else if (data.Terrain == TerrainType.City)
 			{
-				var concrete = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.8f };
-				var (perimeter, center) = CityMesh.Build(data, FaceScale);
-				AddChild(new MeshInstance3D { Name = "CityPerimeter", Mesh = perimeter, MaterialOverride = concrete });
-				_cityCenter = new MeshInstance3D { Name = "CityCenter", Mesh = center, MaterialOverride = concrete };
-				AddChild(_cityCenter);
+				(_cityCenter, _cityPaving) = CityMesh.AddDistricts(this);
 				_cityOutline = new StandardMaterial3D
 				{
 					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
@@ -105,6 +102,9 @@ namespace Worldbreaker.UI
 		public void SetColor(Color color)
 		{
 			_material.AlbedoColor = color;
+			// The textured plaza covers the tile's movement and targeting highlights.
+			if (_cityPaving != null)
+				_cityPaving.MaterialOverride = color == BaseColor ? null : _material;
 		}
 
 		private void BuildMesh()

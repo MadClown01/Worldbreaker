@@ -1,0 +1,226 @@
+using Godot;
+using TileModel = Worldbreaker.Systems.Tile;
+
+namespace Worldbreaker.UI;
+
+internal static class CityMesh
+{
+	private static readonly Color Asphalt = new("242225");
+	private static readonly Color Roof = new("e2d3b6");
+	private static readonly Color Iron = new("393436");
+	private static readonly Color LitWindows = new("ffbf64");
+
+	public static ArrayMesh BuildOutline(TileModel tile, float faceScale)
+	{
+		const float innerScale = 0.925f;
+		// Follow each sloping face just above the roads.
+		var origin = tile.Center + tile.SurfaceNormal * 0.014f;
+		using var outline = new SurfaceTool();
+		outline.Begin(Mesh.PrimitiveType.Triangles);
+		var corners = tile.Vertices;
+		for (int i = 0; i < corners.Count; i++)
+		{
+			var a = (corners[i] - tile.Center) * faceScale;
+			var b = (corners[(i + 1) % corners.Count] - tile.Center) * faceScale;
+			Quad(outline, origin + a * innerScale, origin + a, origin + b, origin + b * innerScale, Colors.White);
+		}
+		return outline.Commit();
+	}
+
+	public static (ArrayMesh Perimeter, ArrayMesh Center) Build(TileModel tile, float faceScale)
+	{
+		using var perimeter = new SurfaceTool();
+		using var center = new SurfaceTool();
+		perimeter.Begin(Mesh.PrimitiveType.Triangles);
+		center.Begin(Mesh.PrimitiveType.Triangles);
+		var random = new System.Random(tile.Id);
+		var up = tile.SurfaceNormal;
+		var origin = tile.Center;
+		var corners = tile.Vertices;
+		for (int i = 0; i < corners.Count; i++)
+		{
+			var corner = (corners[i] - origin) * faceScale;
+			var next = (corners[(i + 1) % corners.Count] - origin) * faceScale;
+			Roads(perimeter, origin, up, corner, next);
+
+			var outward = corner.Slide(up).Normalized();
+			var across = up.Cross(outward);
+			Foundry(perimeter, origin, up, corner, i % 2 == 0, random);
+			Foundry(perimeter, origin, up, corner.Lerp(next, 0.24f), false, random);
+			Foundry(perimeter, origin, up, corner.Lerp(next, 0.76f), false, random);
+
+			// Stagger two tiers inside the ring road. Both disappear under an occupying unit.
+			Block(center, origin + corner * 0.49f, up, across * 0.135f, outward * 0.145f,
+				0.27f + random.NextSingle() * 0.18f, false, random);
+			var avenue = (corner + next).Slide(up).Normalized();
+			Block(center, origin + (corner + next) * 0.16f, up, up.Cross(avenue) * 0.105f,
+				avenue * 0.1f, 0.48f + random.NextSingle() * 0.2f, true, random);
+		}
+
+		var axis = (corners[0] - origin).Slide(up).Normalized();
+		Block(center, origin, up, up.Cross(axis) * 0.16f, axis * 0.16f, 0.88f, true, random);
+		return (perimeter.Commit(), center.Commit());
+	}
+
+	private static void Roads(SurfaceTool mesh, Vector3 origin, Vector3 up, Vector3 a, Vector3 b)
+	{
+		// Interpolate within this sloped face so the pavement hugs the planet.
+		Vector3 Point(float t, float radius)
+		{
+			var ray = a.Lerp(b, t);
+			return origin + ray * (radius / ray.Slide(up).Length());
+		}
+
+		var lift = up * 0.006f;
+		Quad(mesh, Point(0.44f, 0.3f) + lift, origin + a.Lerp(b, 0.44f) + lift,
+			origin + a.Lerp(b, 0.56f) + lift, Point(0.56f, 0.3f) + lift, Asphalt);
+		var curb = new Color("ad9676");
+		for (int i = 0; i < 8; i++)
+		{
+			float start = i / 8f;
+			float end = (i + 1) / 8f;
+			void Arc(float inner, float outer, float height, Color color)
+			{
+				var h = up * height;
+				Quad(mesh, Point(start, inner) + h, Point(start, outer) + h,
+					Point(end, outer) + h, Point(end, inner) + h, color);
+			}
+
+			Arc(0.825f, 0.945f, 0.009f, Asphalt);
+			Arc(0.825f, 0.839f, 0.011f, curb);
+			if (i != 3 && i != 4)
+				Arc(0.931f, 0.945f, 0.011f, curb);
+		}
+
+		// Paired flyovers weave between the factories and the radial avenue.
+		for (int side = -1; side <= 1; side += 2)
+		{
+			for (int i = 0; i < 5; i++)
+			{
+				Vector3 Ramp(int step, float edge)
+				{
+					float t = step / 5f;
+					float angle = t * Mathf.Pi * 0.5f;
+					float lane = 0.5f + side * (0.25f * (1f - Mathf.Sin(angle)) + edge);
+					return Point(lane, 0.89f + 0.13f * (1f - Mathf.Cos(angle)))
+						+ up * (0.013f + 0.032f * Mathf.Sin(t * Mathf.Pi));
+				}
+
+				var left = -side * 0.028f;
+				Quad(mesh, Ramp(i, left), Ramp(i + 1, left), Ramp(i + 1, -left), Ramp(i, -left), Asphalt);
+				var stripe = up * 0.003f;
+				Quad(mesh, Ramp(i, left) + stripe, Ramp(i + 1, left) + stripe,
+					Ramp(i + 1, left * 0.7f) + stripe, Ramp(i, left * 0.7f) + stripe, curb);
+			}
+		}
+	}
+
+	private static void Foundry(SurfaceTool mesh, Vector3 origin, Vector3 up, Vector3 ray,
+		bool spires, System.Random random)
+	{
+		const float plazaRadius = 0.96f;
+		var radial = ray.Slide(up);
+		var outward = radial.Normalized();
+		var depth = (radial.Length() * 0.885f - plazaRadius) / 2f;
+		if (depth < 0.022f)
+			return;
+
+		var lot = origin + ray * ((plazaRadius + depth) / radial.Length());
+		var width = spires ? 0.115f : 0.084f;
+		Block(mesh, lot, up, up.Cross(outward) * width, outward * depth,
+			spires ? 0.31f : 0.135f + random.NextSingle() * 0.1f, spires, random);
+	}
+
+	private static void Block(SurfaceTool mesh, Vector3 lot, Vector3 up, Vector3 x, Vector3 z,
+		float height, bool spires, System.Random random)
+	{
+		const float foundation = 0.07f;
+		var wall = Iron.Lerp(new Color("786958"), random.NextSingle() * 0.65f);
+		Box(mesh, lot - up * foundation, up, x, z, height + foundation, wall);
+		var eaves = lot + up * height;
+		for (int side = -1; side <= 1; side += 2)
+		{
+			Windows(mesh, eaves, up, x * side, z * side, height, random);
+			Windows(mesh, eaves, up, z * side, -x * side, height, random);
+		}
+
+		// Folded ivory roof plates with a raised metal spine and narrow skylights.
+		var ridge = eaves + up * (spires ? 0.105f : 0.055f);
+		var ivory = Roof.Lerp(new Color("9d8b72"), random.NextSingle() * 0.45f);
+		for (int side = -1; side <= 1; side += 2)
+		{
+			var edge = eaves + x * side;
+			Quad(mesh, edge - z * side, edge + z * side, ridge + z * side, ridge - z * side,
+				side == 1 ? ivory : ivory.Darkened(0.23f));
+			var end = eaves + z * side;
+			Triangle(mesh, end + x * side, end - x * side, ridge + z * side, Iron);
+			for (int i = -1; i <= 1; i++)
+			{
+				var slot = z * (i * 0.52f) + up * 0.003f;
+				var low = edge.Lerp(ridge, 0.19f) + slot;
+				var high = edge.Lerp(ridge, 0.44f) + slot;
+				var span = z * (side * 0.09f);
+				Quad(mesh, low - span, low + span, high + span, high - span, i == 0 ? LitWindows : Iron);
+			}
+		}
+
+		Box(mesh, ridge - up * 0.02f, up, x * 0.09f, z, 0.03f, Iron);
+		if (!spires)
+			return;
+
+		for (int i = -1; i <= 1; i++)
+		{
+			var stack = ridge + z * (i * 0.48f);
+			var rise = i == 0 ? 0.18f : 0.09f;
+			Box(mesh, stack - up * 0.04f, up, x * 0.18f, z * 0.16f, rise + 0.04f, Iron);
+			Box(mesh, stack + up * rise, up, x * 0.065f, z * 0.06f, rise * 0.7f, Asphalt);
+		}
+	}
+
+	private static void Windows(SurfaceTool mesh, Vector3 eaves, Vector3 up, Vector3 along,
+		Vector3 face, float height, System.Random random)
+	{
+		for (float floor = 0.045f; floor < height - 0.025f; floor += 0.064f)
+		{
+			for (int i = -2; i <= 2; i++)
+			{
+				var sill = eaves + face * 1.025f + along * (i * 0.36f) - up * floor;
+				var half = along * 0.085f;
+				var h = up * 0.025f;
+				Quad(mesh, sill + half, sill - half, sill - half + h, sill + half + h,
+					random.Next(3) == 0 ? LitWindows : Asphalt);
+			}
+		}
+	}
+
+
+	private static void Box(SurfaceTool mesh, Vector3 origin, Vector3 up, Vector3 x, Vector3 z,
+		float height, Color color)
+	{
+		var a = origin - x - z;
+		var b = origin + x - z;
+		var c = origin + x + z;
+		var d = origin - x + z;
+		var h = up * height;
+		Quad(mesh, a + h, b + h, c + h, d + h, color);
+		Quad(mesh, a, b, b + h, a + h, color);
+		Quad(mesh, b, c, c + h, b + h, color);
+		Quad(mesh, c, d, d + h, c + h, color);
+		Quad(mesh, d, a, a + h, d + h, color);
+	}
+
+	private static void Quad(SurfaceTool mesh, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+	{
+		Triangle(mesh, a, b, c, color);
+		Triangle(mesh, a, c, d, color);
+	}
+
+	private static void Triangle(SurfaceTool mesh, Vector3 a, Vector3 b, Vector3 c, Color color)
+	{
+		mesh.SetNormal((c - a).Cross(b - a).Normalized());
+		mesh.SetColor(color);
+		mesh.AddVertex(a);
+		mesh.AddVertex(b);
+		mesh.AddVertex(c);
+	}
+}

@@ -117,10 +117,13 @@ public class HexasphereTest
 		}
 	}
 
-	[TestCase]
-	public void OccupiedCityKeepsRoadsAndLowBuildingsClearOfTheTank()
+	[TestCase(28)]
+	[TestCase(43)]
+	[TestCase(62)]
+	[TestCase(63)]
+	public void OccupiedCityKeepsRoadsAndLowBuildingsClearOfTheTank(int id)
 	{
-		var data = Hexasphere.Create(3, 6f)[62];
+		var data = Hexasphere.Create(3, 6f)[id];
 		data.Terrain = TerrainType.City;
 		var tile = GD.Load<PackedScene>("res://prefabs/tile.tscn").Instantiate<UI.Tile>();
 		try
@@ -128,6 +131,7 @@ public class HexasphereTest
 			tile.Setup(data);
 			var center = tile.GetNode<MeshInstance3D>("CityCenter");
 			var perimeter = tile.GetNode<MeshInstance3D>("CityPerimeter");
+			var paving = tile.GetNode<MeshInstance3D>("CityPaving");
 			var outline = tile.GetNode<MeshInstance3D>("CityOutline");
 			AssertInt(outline.Mesh.GetFaces().Length).IsEqual(data.Vertices.Count * 6);
 			var material = (StandardMaterial3D)outline.MaterialOverride;
@@ -139,13 +143,21 @@ public class HexasphereTest
 			tile.SetOccupied(true);
 			AssertBool(center.Visible).IsFalse();
 			AssertBool(perimeter.Visible).IsTrue();
+			AssertBool(paving.Visible).IsTrue();
+			tile.SetColor(Colors.Green);
+			AssertBool(((StandardMaterial3D)paving.MaterialOverride).AlbedoColor == Colors.Green).IsTrue();
+			tile.SetColor(tile.BaseColor);
+			AssertBool(paving.MaterialOverride == null).IsTrue();
 			var tankRadius = new Vector2(1f, 1.58f).Length() / 2f;
-			foreach (var vertex in perimeter.Mesh.GetFaces())
-			{
-				var offset = vertex - data.Center;
-				if (offset.Dot(data.SurfaceNormal) > 0.01f)
-					AssertBool(offset.Slide(data.SurfaceNormal).Length() >= tankRadius).IsTrue();
-			}
+			var perimeterFrame = perimeter.Transform;
+			var centerFrame = center.Transform;
+			var buildings = perimeter.Mesh.GetFaces().Select(vertex => perimeterFrame * vertex - data.Center)
+				.Where(offset => offset.Dot(data.SurfaceNormal) > 0.01f).ToArray();
+			AssertBool(buildings.Length > 0).IsTrue();
+			AssertBool(buildings.All(offset => offset.Slide(data.SurfaceNormal).Length() >= tankRadius)).IsTrue();
+			var perimeterHeight = buildings.Max(offset => offset.Dot(data.SurfaceNormal));
+			var centerHeight = center.Mesh.GetFaces().Max(vertex => (centerFrame * vertex - data.Center).Dot(data.SurfaceNormal));
+			AssertBool(centerHeight > perimeterHeight).IsTrue();
 			tile.SetOccupied(false);
 			AssertBool(outline.Visible).IsTrue();
 			AssertBool(material.AlbedoColor != enemyColor).IsTrue();
@@ -153,6 +165,7 @@ public class HexasphereTest
 		}
 		finally
 		{
+			using var shape = tile.GetChildren().OfType<CollisionShape3D>().FirstOrDefault()?.Shape;
 			tile.Free();
 		}
 	}

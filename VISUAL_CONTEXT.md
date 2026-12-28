@@ -21,6 +21,13 @@ The central image is the beauty of the weapon and the ugliness of what it does. 
 - **Tanks and artillery.** Mix low, sleek armour with tall siege machines.
 - **Tone.** Aim for 80% serious military design and 20% absurdity.
 
+### Cities
+
+Use the [Foundry Hive](concept-art/approved/city-foundry-hive.png) as the approved city reference. Keep the ivory roofs, dark iron, amber windows and looping industrial roads faction-neutral. Reserve faction colours for the outline.
+
+- Export [the Blender source](art/city/FoundryHive.blend) to [foundry_hive.glb](assets/foundry_hive.glb) with active vertex colours for baked occlusion. Preserve the shared origin and mesh names `CityPerimeter`, `CityCenter` and `CityPaving`.
+- [build.py](art/city/build.py) regenerates both files in Blender 4.5 and overwrites manual edits.
+
 ### Infantry
 
 Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-proportions.png) as the primary modelling reference. Combine masked siege infantry with biomechanical forms.
