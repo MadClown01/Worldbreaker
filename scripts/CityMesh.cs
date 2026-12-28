@@ -10,6 +10,23 @@ internal static class CityMesh
 	private static readonly Color Glass = new("253e53");
 	private static readonly Color LitWindows = new("ffbf64");
 
+	public static ArrayMesh BuildOutline(TileModel tile, float faceScale)
+	{
+		const float innerScale = 0.925f;
+		// Follow each sloping face just above the roads.
+		var origin = tile.Center + tile.SurfaceNormal * 0.014f;
+		using var outline = new SurfaceTool();
+		outline.Begin(Mesh.PrimitiveType.Triangles);
+		var corners = tile.Vertices;
+		for (int i = 0; i < corners.Count; i++)
+		{
+			var a = (corners[i] - tile.Center) * faceScale;
+			var b = (corners[(i + 1) % corners.Count] - tile.Center) * faceScale;
+			Quad(outline, origin + a * innerScale, origin + a, origin + b, origin + b * innerScale, Colors.White);
+		}
+		return outline.Commit();
+	}
+
 	public static (ArrayMesh Perimeter, ArrayMesh Center) Build(TileModel tile, float faceScale)
 	{
 		using var perimeter = new SurfaceTool();

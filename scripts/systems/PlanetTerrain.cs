@@ -8,7 +8,7 @@ internal static class PlanetTerrain
 {
 	private const int GeneratedMountainCount = 8;
 	private static readonly int[] FixedMountainIds = [36, 84, 91];
-	private const int CityTileId = 62;
+	private static readonly int[] CityTileIds = [28, 43, 62, 63];
 	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
 
 	public static void Assign(IReadOnlyList<Tile> tiles, Vector3 startingDirection, params Tile[] openingTiles)
@@ -20,8 +20,11 @@ internal static class PlanetTerrain
 		foreach (var tile in tiles)
 			tile.Terrain = Mathf.Abs(tile.SurfaceNormal.Y) >= PolarIceCutoff ? TerrainType.Ice : TerrainType.Grass;
 
-		if (tiles.Count > CityTileId)
-			tiles[CityTileId].Terrain = TerrainType.City;
+		foreach (int id in CityTileIds)
+		{
+			if (id < tiles.Count)
+				tiles[id].Terrain = TerrainType.City;
+		}
 
 		var terrainCandidates = tiles.Where(tile => tile.Terrain == TerrainType.Grass && !opening.Contains(tile.Id))
 			.Select(tile => (Tile: tile, Elevation: Elevation(tile.SurfaceNormal, continentCenter)))

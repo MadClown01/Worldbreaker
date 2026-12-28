@@ -8,6 +8,54 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class FirefightTest
 {
+	[TestCase(true, 20)]
+	[TestCase(false, 15)]
+	public void OnlyMovementDestinationsEarnCityIncome(bool stopAtFirstCity, int income)
+	{
+		var tiles = Enumerable.Range(0, 6).ToDictionary(id => id, id => new Tile { Id = id });
+		tiles[0].NeighborIds.Add(1);
+		tiles[1].NeighborIds.AddRange([0, 2]);
+		tiles[2].NeighborIds.Add(1);
+		tiles[1].Terrain = tiles[2].Terrain = TerrainType.City;
+		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4], tiles[5]);
+		AssertInt(fight.RequisitionPerTurn).IsEqual(10);
+		AssertBool(fight.ClickTile(0)).IsTrue();
+		if (stopAtFirstCity)
+			AssertBool(fight.ClickTile(1)).IsTrue();
+		AssertBool(fight.ClickTile(2)).IsTrue();
+		AssertBool(fight.ControlsCity(1)).IsEqual(stopAtFirstCity);
+		AssertBool(fight.ControlsCity(2)).IsTrue();
+		AssertInt(fight.Requisition).IsEqual(10);
+		AssertInt(fight.RequisitionPerTurn).IsEqual(income);
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertInt(fight.Requisition).IsEqual(10 + income);
+	}
+
+	[TestCase]
+	public void EnemyRetakesVacatedCityBeforePayout()
+	{
+		var tiles = Enumerable.Range(0, 6).ToDictionary(id => id, id => new Tile { Id = id });
+		tiles[1].Terrain = TerrainType.City;
+		foreach (int id in new[] { 0, 2, 3 })
+		{
+			tiles[id].NeighborIds.Add(1);
+			tiles[1].NeighborIds.Add(id);
+		}
+		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4], tiles[5]);
+		fight.ClickTile(0);
+		fight.ClickTile(1);
+		fight.ClickTile(2);
+		AssertInt(fight.RequisitionPerTurn).IsEqual(15);
+		fight.TryEndPlayerTurn();
+		fight.ResolveEnemyAttack();
+		AssertInt(fight.Enemy.Tile.Id).IsEqual(1);
+		AssertBool(fight.ControlsCity(1)).IsFalse();
+		fight.FinishEnemyTurn();
+		AssertInt(fight.Requisition).IsEqual(20);
+	}
+
 	[TestCase]
 	public void NeitherSideCanMoveOntoOrThroughAShieldGenerator()
 	{

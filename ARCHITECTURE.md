@@ -9,7 +9,7 @@
 - **Models** own gameplay state and rules independently of the scene tree. [Tile](scripts/systems/Tile.cs) stores geometry and neighbour IDs. [Firefight](scripts/systems/Firefight.cs) owns unit positions, movement and attack eligibility, and shot resolution.
 - [Hexasphere](scripts/systems/Hexasphere.cs) subdivides an icosahedron and turns the triangle centres into shared tile corners. The original 12 vertices become pentagons.
 - **Views** render state and report input. The [tile view](Tile.cs) builds its mesh and collision shape from the tile geometry. Selection, reachable destinations and valid targets determine which hexes accept input.
-- [City tiles](scripts/CityMesh.cs) keep roads and low buildings visible while the unit presenter hides the central towers during occupation.
+- [City tiles](scripts/CityMesh.cs) show control from Firefight through a faction outline. The unit presenter hides the central towers only while a unit is present.
 - **Presenters** connect models to views. [UnitPresenter](scripts/UnitPresenter.cs) positions each unit on the terrain and owns its [badge](scripts/UnitBadge.cs). The battle scene projects unit positions into the HUD after camera movement and refreshes badge state when orders resolve.
 
 ## Scene wiring

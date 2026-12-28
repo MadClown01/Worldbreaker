@@ -13,7 +13,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public const int UnitMaxHp = 10;
 	public const int BaseMaxHp = 20;
 	public const int ActionsPerTurn = 2;
-	public const int RequisitionPerTurn = 10;
+	private const int BaseRequisition = 10;
+	private const int CityRequisition = 5;
 
 	private static readonly Dictionary<UnitKind, int> ProductionCosts = new()
 	{
@@ -35,6 +36,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	private int _nextUnitId = 2;
 	private int? _selectedId;
 	private readonly HashSet<int> _waitingUnits = new();
+	private readonly HashSet<int> _friendlyCities = new();
 	private readonly Queue<int> _enemyTurns = new();
 	private bool _friendlyProduced;
 	private bool _friendlyBaseWaiting;
@@ -56,10 +58,25 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			ActionsRemaining = actionsRemaining ?? GetUnitActionsPerTurn(kind)
 		};
 		_units.Add(unit.Id, unit);
+		CaptureCity(tile, friendly);
 		return unit;
 	}
 
-	public int Requisition { get; private set; } = RequisitionPerTurn;
+	public int Requisition { get; private set; } = BaseRequisition;
+	public int RequisitionPerTurn => BaseRequisition + CityRequisition * _friendlyCities.Count;
+	public bool ControlsCity(int tileId) => _friendlyCities.Contains(tileId);
+
+	private void CaptureCity(Tile tile, bool friendly)
+	{
+		if (tile.Terrain != TerrainType.City)
+			return;
+
+		if (friendly)
+			_friendlyCities.Add(tile.Id);
+		else
+			_friendlyCities.Remove(tile.Id);
+	}
+
 	public bool HasProductionOrder => !_friendlyBaseWaiting && CanUseFriendlyProduction
 		&& ProductionCosts.Values.Any(cost => Requisition >= cost) && FindSpawnTile(FriendlyBase) is not null;
 
@@ -212,6 +229,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 		arrivalFrom = board[route.Previous];
 		SpendActions(SelectedUnit with { Tile = board[tileId], ActionsRemaining = SelectedUnit.ActionsRemaining - route.Cost });
+		CaptureCity(board[tileId], true);
 		return true;
 	}
 
@@ -372,6 +390,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		var (cost, previous) = routes[destination];
 		enemy = enemy with { Tile = board[destination], ActionsRemaining = enemy.ActionsRemaining - cost };
 		_units[enemy.Id] = enemy;
+		CaptureCity(enemy.Tile, false);
 		if (enemy.ActionsRemaining > 0 && IsInRange(enemy, unitTarget.Tile.Id))
 			_enemyShotTarget = unitTarget.Tile;
 

@@ -873,7 +873,7 @@ public partial class BattleScene : Node3D
 			: _firefight.EnemyBase.Hp == 0 ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
 			: "Your Turn";
-		_requisitionLabel.Text = $"Requisition: {_firefight.Requisition} (+{Firefight.RequisitionPerTurn}/turn)";
+		_requisitionLabel.Text = $"Requisition: {_firefight.Requisition} (+{_firefight.RequisitionPerTurn}/turn)";
 	}
 
 	private Firefight.Base GetBuilding(Inspection inspection) => inspection switch
@@ -921,6 +921,9 @@ public partial class BattleScene : Node3D
 		var reachable = _firefight.GetReachableTiles();
 		foreach (var (id, view) in _tileViews)
 		{
+			if (view.Data.Terrain == TerrainType.City)
+				view.SetCityControl(_firefight.ControlsCity(id));
+
 			if (_targetingBombardment || _bombardmentIncoming)
 			{
 				view.InputRayPickable = _targetingBombardment;

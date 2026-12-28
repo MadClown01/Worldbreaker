@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
@@ -12,6 +13,34 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class BattleSelectionTest
 {
+	[TestCase]
+	public async Task StartingInfantryHasLandRouteToEveryEnemyCity() => await WithBattle(scene =>
+	{
+		var tiles = scene.GetChildren().OfType<TileView>().ToDictionary(view => view.Data.Id);
+
+		var visited = new HashSet<int>();
+		var frontier = new Queue<TileView>();
+		frontier.Enqueue(scene.GetNode<TileView>("Area3D"));
+		while (frontier.TryDequeue(out var view))
+		{
+			if (!view.Data.IsPassable || view.HasNode("FriendlyBase") || view.HasNode("EnemyBase")
+				|| view.HasNode("ShieldGenerator") || !visited.Add(view.Data.Id))
+				continue;
+			foreach (int neighbor in view.Data.NeighborIds)
+				frontier.Enqueue(tiles[neighbor]);
+		}
+		var cities = tiles.Values.Where(view => view.Data.Terrain == TerrainType.City).ToArray();
+		AssertInt(cities.Length).IsEqual(4);
+		foreach (var city in cities)
+		{
+			var outline = city.GetNode<MeshInstance3D>("CityOutline");
+			var color = ((StandardMaterial3D)outline.MaterialOverride).AlbedoColor;
+			AssertBool(color.R > color.B).IsTrue();
+			AssertBool(visited.Contains(city.Data.Id)).IsTrue();
+		}
+		return Task.CompletedTask;
+	});
+
 	[TestCase("", "Assault Infantry", "10 HP · 2/2 AP")]
 	[TestCase("FriendlyBase", "Base", "20 HP")]
 	[TestCase("EnemyBase", "Base", "20 HP")]

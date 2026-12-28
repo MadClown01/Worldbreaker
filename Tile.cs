@@ -15,6 +15,7 @@ namespace Worldbreaker.UI
 		private const float FaceScale = 0.965f;
 		private StandardMaterial3D _material;
 		private MeshInstance3D _cityCenter;
+		private StandardMaterial3D _cityOutline;
 
 		public void Setup(TileModel data)
 		{
@@ -62,6 +63,18 @@ namespace Worldbreaker.UI
 				AddChild(new MeshInstance3D { Name = "CityPerimeter", Mesh = perimeter, MaterialOverride = concrete });
 				_cityCenter = new MeshInstance3D { Name = "CityCenter", Mesh = center, MaterialOverride = concrete };
 				AddChild(_cityCenter);
+				_cityOutline = new StandardMaterial3D
+				{
+					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+					CullMode = BaseMaterial3D.CullModeEnum.Disabled
+				};
+				AddChild(new MeshInstance3D
+				{
+					Name = "CityOutline",
+					Mesh = CityMesh.BuildOutline(data, FaceScale),
+					MaterialOverride = _cityOutline,
+					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+				});
 			}
 			else if (data.Terrain == TerrainType.Mountain)
 			{
@@ -76,6 +89,11 @@ namespace Worldbreaker.UI
 					}
 				});
 			}
+		}
+
+		public void SetCityControl(bool friendly)
+		{
+			_cityOutline.AlbedoColor = friendly ? new Color("559eff") : new Color("ff6545");
 		}
 
 		public void SetOccupied(bool occupied)

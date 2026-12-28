@@ -83,7 +83,7 @@ public class HexasphereTest
 	}
 
 	[TestCase]
-	public void TerrainPlacesFixedMountainsAndCityAndKeepsTheOpeningOnLand()
+	public void TerrainPlacesFixedMountainsAndCitiesAndKeepsTheOpeningOnLand()
 	{
 		var tiles = Hexasphere.Create(3, 6f);
 		var pentagon = tiles.First(tile => tile.IsPentagon);
@@ -96,8 +96,12 @@ public class HexasphereTest
 		foreach (int id in new[] { 58, 60, 85 })
 			AssertBool(tiles[id].Terrain == TerrainType.Ocean).IsTrue();
 
-		AssertInt(tiles.Single(tile => tile.Terrain == TerrainType.City).Id).IsEqual(62);
-		AssertBool(tiles[62].IsPassable).IsTrue();
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.City)).IsEqual(4);
+		foreach (int id in new[] { 28, 43, 62, 63 })
+		{
+			AssertBool(tiles[id].Terrain == TerrainType.City).IsTrue();
+			AssertBool(tiles[id].IsPassable).IsTrue();
+		}
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Mountain)).IsEqual(11);
 		foreach (int id in new[] { 36, 84, 91 })
 		{
@@ -124,6 +128,13 @@ public class HexasphereTest
 			tile.Setup(data);
 			var center = tile.GetNode<MeshInstance3D>("CityCenter");
 			var perimeter = tile.GetNode<MeshInstance3D>("CityPerimeter");
+			var outline = tile.GetNode<MeshInstance3D>("CityOutline");
+			AssertInt(outline.Mesh.GetFaces().Length).IsEqual(data.Vertices.Count * 6);
+			var material = (StandardMaterial3D)outline.MaterialOverride;
+			tile.SetCityControl(false);
+			var enemyColor = material.AlbedoColor;
+			tile.SetCityControl(true);
+			AssertBool(material.AlbedoColor != enemyColor).IsTrue();
 			AssertBool(center.Visible).IsTrue();
 			tile.SetOccupied(true);
 			AssertBool(center.Visible).IsFalse();
@@ -136,6 +147,8 @@ public class HexasphereTest
 					AssertBool(offset.Slide(data.SurfaceNormal).Length() >= tankRadius).IsTrue();
 			}
 			tile.SetOccupied(false);
+			AssertBool(outline.Visible).IsTrue();
+			AssertBool(material.AlbedoColor != enemyColor).IsTrue();
 			AssertBool(center.Visible).IsTrue();
 		}
 		finally
