@@ -12,6 +12,34 @@ public class HexasphereTest
 {
 	[TestCase(true)]
 	[TestCase(false)]
+	public void IceHasFlatSnowfieldsAndLowRidgesReachingSharedCorners(bool pentagon)
+	{
+		var tile = Hexasphere.Create(3, 6f).First(tile => tile.IsPentagon == pentagon);
+		using var mesh = UI.IceMesh.Build(tile);
+		using var arrays = mesh.SurfaceGetArrays(0);
+		var faces = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+		AssertInt(mesh.GetSurfaceCount()).IsEqual(1);
+		AssertBool(faces.Length <= 3 * 32).IsTrue();
+		AssertBool(tile.Vertices.All(corner => faces.Contains(corner))).IsTrue();
+		var up = tile.SurfaceNormal;
+		var offsets = faces.Select(point => point - tile.Center).ToArray();
+		float peak = offsets.Max(offset => offset.Dot(up));
+		AssertBool(peak > 0f && peak < 0.07f).IsTrue();
+		float radius = tile.Vertices.Min(point => (point - tile.Center).Slide(up).Length());
+		int flatFaces = 0;
+		for (int i = 0; i < faces.Length; i += 3)
+		{
+			var normal = (faces[i + 2] - faces[i]).Cross(faces[i + 1] - faces[i]);
+			AssertBool(normal.Dot(up) > 0f).IsTrue();
+			if (faces[i] == tile.Center && normal.Normalized().Dot(up) > 0.999f
+				&& offsets[i + 1].Length() > radius * 0.5f && offsets[i + 2].Length() > radius * 0.5f)
+				flatFaces++;
+		}
+		AssertInt(flatFaces).IsEqual(tile.Vertices.Count);
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
 	public void MountainFacesPointOutwardAndStayBelowBombardment(bool pentagon)
 	{
 		var tile = Hexasphere.Create(3, 6f).First(tile => tile.IsPentagon == pentagon);

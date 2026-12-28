@@ -25,7 +25,7 @@ namespace Worldbreaker.UI
 			BaseColor = data.Terrain switch
 			{
 				TerrainType.City => new Color("766e63"),
-				TerrainType.Ice => new Color(0.62f, 0.79f, 0.89f).Lerp(new Color(0.83f, 0.92f, 0.97f), variation),
+				TerrainType.Ice => Colors.White,
 				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
 				TerrainType.Mountain => new Color("47433e"),
 				_ => new Color(0.22f, 0.36f, 0.12f).Lerp(new Color(0.31f, 0.46f, 0.18f), variation)
@@ -33,14 +33,11 @@ namespace Worldbreaker.UI
 			_material = new StandardMaterial3D
 			{
 				AlbedoColor = BaseColor,
-				Roughness = data.Terrain switch
-				{
-					TerrainType.Ice => 0.32f,
-					TerrainType.Ocean => 0.23f,
-					_ => 0.9f
-				}
+				VertexColorUseAsAlbedo = data.Terrain == TerrainType.Ice,
+				Roughness = data.Terrain == TerrainType.Ocean ? 0.23f : 0.9f
 			};
 			BuildMesh();
+			BuildCollision(data.SurfaceNormal);
 
 			if (data.Terrain == TerrainType.Grass)
 			{
@@ -98,12 +95,21 @@ namespace Worldbreaker.UI
 		public void SetColor(Color color)
 		{
 			_material.AlbedoColor = color;
+			if (Data.Terrain == TerrainType.Ice)
+				_material.VertexColorUseAsAlbedo = color == BaseColor;
 			// The textured plaza covers the tile's movement and targeting highlights.
 			if (_cityPaving != null)
 				_cityPaving.MaterialOverride = color == BaseColor ? null : _material;
 		}
 
 		private void BuildMesh()
+		{
+			var mesh = Data.Terrain == TerrainType.Ice ? IceMesh.Build(Data) : BuildFlatFace();
+			mesh.SurfaceSetMaterial(0, _material);
+			GetNode<MeshInstance3D>("MeshInstance3D").Mesh = mesh;
+		}
+
+		private ArrayMesh BuildFlatFace()
 		{
 			var vertices = Data.Vertices;
 			var center = Data.Center;
@@ -130,10 +136,7 @@ namespace Worldbreaker.UI
 
 			var mesh = new ArrayMesh();
 			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-			mesh.SurfaceSetMaterial(0, _material);
-
-			GetNode<MeshInstance3D>("MeshInstance3D").Mesh = mesh;
-			BuildCollision(normalDir);
+			return mesh;
 		}
 
 		private void BuildCollision(Vector3 normal)

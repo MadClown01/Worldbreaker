@@ -21,6 +21,10 @@ The central image is the beauty of the weapon and the ugliness of what it does. 
 - **Tanks and artillery.** Mix low, sleek armour with tall siege machines.
 - **Tone.** Aim for 80% serious military design and 20% absurdity.
 
+### Ice caps
+
+Keep [polar ice](scripts/IceMesh.cs) visibly traversable from above. Join the matte white snowfields across tiles, leaving flat centres for units and confining shallow cyan ridges and fine fissures to the edges.
+
 ### Mountains
 
 Make [mountains](scripts/MountainMesh.cs) read as impassable from above. Give each massif one dominant angular summit, two lower peaks and branching buttresses that reach the hex rim. Use the cities’ dark iron and muted stone on opposing cliff faces, with [ivory snow](shaders/mountain.gdshader) concentrated on the summits.
