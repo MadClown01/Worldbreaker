@@ -1,0 +1,7 @@
+interface:
+  display_name: "Push Worldbreaker to main"
+  short_description: "Push scoped Worldbreaker changes to GitHub main"
+  default_prompt: "Use $worldbreaker-push to commit the current task as needed and push it to https://github.com/MadClown01/Worldbreaker.git on the shared main branch."
+
+policy:
+  allow_implicit_invocation: false
