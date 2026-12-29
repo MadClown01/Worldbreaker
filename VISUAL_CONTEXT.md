@@ -24,7 +24,7 @@ The central image is the beauty of the weapon and the ugliness of what it does. 
 
 ### Ice caps
 
-Keep [polar ice](scripts/IceMesh.cs) visibly traversable from above. Sweep [fine snow streaks](resources/ice.tres) across blue-grey ice and keep the centres flat for units. Reserve ivory for the raised lips of occasional fractures.
+Keep [polar ice](scripts/IceMesh.cs) visibly traversable from above. Sweep [fine snow streaks](resources/ice.tres) across blue-grey ice and keep the centres flat for units. Paint fine fractures into the surface with no raised edges.
 
 ### Mountains
 

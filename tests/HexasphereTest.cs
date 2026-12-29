@@ -12,7 +12,7 @@ public class HexasphereTest
 {
 	[TestCase(true)]
 	[TestCase(false)]
-	public void IceHasFlatSnowfieldsAndLowRidgesInsideTheTileOutline(bool pentagon)
+	public void IceStaysBelowTheWalkingPlaneAndInsideTheTileOutline(bool pentagon)
 	{
 		const float faceScale = UI.Tile.FaceScale;
 		var tile = Hexasphere.Create(3, 6f).First(tile => tile.IsPentagon == pentagon);
@@ -36,8 +36,7 @@ public class HexasphereTest
 			AssertBool(vertices.All(point => edge.Cross(point - start).Dot(up) <= 0.00001f)).IsTrue();
 		}
 		var offsets = vertices.Select(point => point - tile.Center).ToArray();
-		float peak = offsets.Max(offset => offset.Dot(up));
-		AssertBool(peak > 0f && peak < 0.07f).IsTrue();
+		AssertBool(offsets.All(offset => offset.Dot(up) <= 0.00001f)).IsTrue();
 		float radius = tile.Vertices.Min(point => (point - tile.Center).Slide(up).Length());
 		var centre = offsets.Where(offset => offset.Slide(up).Length() <= radius * 0.48f).ToArray();
 		AssertBool(centre.Length > 1 && centre.All(offset => Mathf.Abs(offset.Dot(up)) < 0.0001f)).IsTrue();
