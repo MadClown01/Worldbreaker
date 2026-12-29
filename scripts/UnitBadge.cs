@@ -23,7 +23,10 @@ public partial class UnitBadge : Control
 
 	internal readonly record struct State(Firefight.UnitKind? Kind, bool Friendly, int Hp,
 		int? Actions, bool Fired, bool Ready, bool Selected, bool Shield = false,
-		bool Overwatch = false, bool Threat = false);
+		bool Overwatch = false, bool Threat = false, int PredictedLoss = 0)
+	{
+		public int MaxHp => Kind is { } kind ? Firefight.GetUnitMaxHp(kind) : Firefight.BaseMaxHp;
+	}
 
 	internal State Display { get; private set; }
 
@@ -77,8 +80,7 @@ public partial class UnitBadge : Control
 			DrawCircle(eye, 3, Ink);
 		}
 		DrawRect(new Rect2(0, 43, 40, 7), Ink);
-		int maxHp = Display.Kind is { } unitKind ? Firefight.GetUnitMaxHp(unitKind) : Firefight.BaseMaxHp;
-		DrawRect(new Rect2(2, 45, 36f * Display.Hp / maxHp, 3), new Color("93e1ac"));
+		DrawHealth(this, new Rect2(2, 45, 36, 3));
 		if (Display.Kind is not { } kind || Display.Actions is null)
 			return;
 
@@ -98,5 +100,15 @@ public partial class UnitBadge : Control
 			DrawRect(new Rect2(x + 4, 52, 4, 7), Ivory);
 			DrawLine(new Vector2(x + 1, 61), new Vector2(x + 11, 51), new Color("ff8059"), 2, true);
 		}
+	}
+
+	internal void DrawHealth(CanvasItem canvas, Rect2 bar)
+	{
+		float scale = bar.Size.X / Display.MaxHp;
+		if (Display.PredictedLoss > 0)
+			canvas.DrawRect(new Rect2(bar.Position, new Vector2(scale * Display.Hp, bar.Size.Y)), new Color("ff6259"));
+		float remaining = scale * (Display.Hp - Display.PredictedLoss);
+		if (remaining > 0)
+			canvas.DrawRect(new Rect2(bar.Position, new Vector2(remaining, bar.Size.Y)), new Color("93e1ac"));
 	}
 }

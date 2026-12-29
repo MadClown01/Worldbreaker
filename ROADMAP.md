@@ -47,7 +47,8 @@ Repeat after significant changes and before signing off a milestone.
 
 - [ ] Set badge visuals and tooltips to ignore GUI mouse events. Resolve visible badge rectangles in draw order, topmost first, for both hover and click. Pass the owning tile through the existing selection and order handlers before falling back to world raycasts.
 - [ ] Preserve HUD priority, drag detection and surface-only orbital targeting. Left-click selects or inspects. Right-click uses the existing order checks. Verify that dragging from a badge never issues an order.
-- [ ] Retain valid-target tile highlights. On a legal target, show a reticle and the existing damage preview. Keep previews clear of badges and tooltips. Clear them when the pointer leaves or orders change.
+- [x] Retain valid-target tile highlights. Clear the compact attack preview and predicted HP loss on the target badge when the pointer leaves or orders change.
+- [ ] Check that the attack preview stays clear of badges and tooltips as badge picking and tooltips are added.
 - [ ] Show a brief flash and floating HP loss at impact. Use actual HP lost for incoming fire, outgoing fire and bombardment. Keep lethal feedback alive independently of the removed badge. Verify one effect per hit, including overkill.
 
 ## 6. Add details on demand

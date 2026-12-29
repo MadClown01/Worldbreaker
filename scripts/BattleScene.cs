@@ -51,6 +51,7 @@ public partial class BattleScene : Node3D
 	private readonly ImmediateMesh _movementArrow = new();
 	private readonly ImmediateMesh _movementBoundary = new();
 	private Label3D _damagePreview;
+	private AttackPreview _attackPreview;
 	private Vector2? _pointerPosition;
 	private Label _tileIdentifier;
 	private int? _hoveredTileId;
@@ -142,6 +143,9 @@ public partial class BattleScene : Node3D
 		_requisitionLabel = GetNode<Label>("BattleHud/RequisitionLabel");
 		_tileIdentifier = GetNode<Label>("BattleHud/TileIdentifier");
 		_unitCard = GetNode<Control>("BattleHud/UnitCard");
+		_attackPreview = new AttackPreview { Name = "AttackPreview" };
+		_unitCard.AddSibling(_attackPreview);
+		_attackPreview.Configure(_unitCard);
 		_unitCardTitle = _unitCard.GetNode<Label>("Details/Title");
 		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
 		_unitCardCombatStats = _unitCard.GetNode<Label>("Details/CombatStats");
@@ -466,12 +470,12 @@ public partial class BattleScene : Node3D
 			return;
 
 		_previewTileId = hovered.Data.Id;
-		int damage = _firefight.ShotDamageAt(hovered.Data.Id);
-		if (damage > 0)
+		if (_firefight.PreviewShot(hovered.Data.Id) is { } attack)
 		{
-			_damagePreview.Position = hovered.Data.Center + hovered.Data.SurfaceNormal * 1.77f;
-			_damagePreview.Text = $"{damage} damage";
-			_damagePreview.Show();
+			var badge = attack.TargetUnit is { } unit ? _units[unit.Id].Badge
+				: _bases[hovered.Data.Id == _firefight.EnemyBase.Tile.Id
+					? Inspection.EnemyBase : Inspection.ShieldGenerator].Badge;
+			_attackPreview.ShowShot(attack, badge, UnitNames);
 		}
 		else
 		{
@@ -497,6 +501,7 @@ public partial class BattleScene : Node3D
 	private void ClearOrderPreview()
 	{
 		_previewTileId = null;
+		_attackPreview.Clear();
 		foreach (var badge in _previewShooters)
 			badge.Refresh(badge.Display with { Threat = false });
 		_previewShooters.Clear();

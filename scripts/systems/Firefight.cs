@@ -145,16 +145,28 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public bool EnemyIsTargetable => ExpectedShotDamage > 0;
 	public int ExpectedShotDamage => ShotDamageAt(Enemy.Tile.Id);
 
+	public readonly record struct ShotPreview(Unit TargetUnit, int Hp, int Damage)
+	{
+		public int RemainingHp => Hp - Damage;
+	}
+
+	public ShotPreview? PreviewShot(int tileId) => PreviewShot(SelectedUnit, tileId);
+
 	public int ShotDamageAt(int tileId) => ShotDamageAt(SelectedUnit, tileId);
 
-	private int ShotDamageAt(Unit unit, int tileId)
+	private int ShotDamageAt(Unit unit, int tileId) => PreviewShot(unit, tileId)?.Damage ?? 0;
+
+	private ShotPreview? PreviewShot(Unit unit, int tileId)
 	{
 		if (!CanOrder(unit))
-			return 0;
+			return null;
 
-		int hp = tileId == EnemyBase.Tile.Id ? EnemyBase.Hp
-			: HasGeneratorAt(tileId) ? ShieldGenerator.Hp : EnemyAt(tileId)?.Hp ?? 0;
-		return hp > 0 && IsInRange(unit, tileId) ? Math.Min(unit.Damage, hp) : 0;
+		var building = tileId == EnemyBase.Tile.Id ? EnemyBase : HasGeneratorAt(tileId) ? ShieldGenerator : null;
+		var target = building is null ? EnemyAt(tileId) : null;
+		int hp = building?.Hp ?? target?.Hp ?? 0;
+		if (hp == 0 || !IsInRange(unit, tileId))
+			return null;
+		return new ShotPreview(target, hp, Math.Min(unit.Damage, hp));
 	}
 
 	public bool HasOrders(Unit unit) => CanOrder(unit)

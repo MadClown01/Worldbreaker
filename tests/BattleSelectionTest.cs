@@ -14,6 +14,31 @@ namespace Worldbreaker.Tests;
 public class BattleSelectionTest
 {
 	[TestCase]
+	public async Task HoverPreviewsShotAndClearsLossOnInspection() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var friendly = scene.GetNode<TileView>("Area3D");
+		var enemy = scene.GetNode<TileView>("EnemyTile");
+		var panel = scene.GetNode<AttackPreview>("BattleHud/AttackPreview");
+		var badge = scene.GetNode<UnitBadge>("BattleHud/UnitBadges/Unit_1");
+		// Put the starting enemy in range without advancing the turn.
+		friendly.Data.NeighborIds.Add(enemy.Data.Id);
+		await ClickTile(camera, friendly);
+		camera.FocusOn(scene.GlobalPosition, enemy.GlobalBasis * enemy.Data.SurfaceNormal);
+		using var motion = new InputEventMouseMotion { Position = camera.UnprojectPosition(enemy.ToGlobal(enemy.Data.Center)) };
+		camera.GetViewport().PushInput(motion, true);
+		var tree = scene.GetTree();
+		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+		AssertBool(panel.Visible).IsTrue();
+		AssertInt(badge.Display.PredictedLoss).IsEqual(3);
+		AssertInt(badge.Display.Hp).IsEqual(10);
+		await ClickTile(camera, enemy);
+		AssertBool(panel.Visible).IsFalse();
+		AssertInt(badge.Display.PredictedLoss).IsEqual(0);
+	});
+
+	[TestCase]
 	public async Task MiddleDragTiltsAroundSurfaceAndBackspaceRestoresView() => await WithBattle(scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");

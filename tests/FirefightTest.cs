@@ -618,10 +618,36 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(support.Id)).IsTrue();
 		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
 		AssertInt(fight.ShotDamageAt(30)).IsEqual(0);
+		AssertBool(fight.PreviewShot(30).HasValue).IsFalse();
+		var preview = fight.PreviewShot(target.Id).Value;
+		AssertInt(preview.Damage).IsEqual(damage);
+		AssertInt(preview.RemainingHp).IsEqual(10 - damage);
 		AssertInt(fight.ShotDamageAt(target.Id)).IsEqual(damage);
 		AssertBool(fight.ClickTile(target.Id)).IsTrue();
 		AssertInt(fight.Enemy.Hp).IsEqual(10 - damage);
 		AssertInt(fight.FriendlyUnits.Single(unit => unit.Kind == kind).ActionsRemaining).IsEqual(0);
+	}
+
+	[TestCase]
+	public void FinishingShotShowsOnlyRemainingHealthAsLoss()
+	{
+		var start = new Tile { Id = 0, NeighborIds = { 1 } };
+		var support = new Tile { Id = 2, NeighborIds = { 1 } };
+		var fight = CreateFight(start, new Tile { Id = 1 }, support);
+		fight.AddFriendlyUnit(Firefight.UnitKind.LineInfantry, support);
+		fight.TryBombard(1);
+		fight.ClickTile(2);
+		fight.ClickTile(1);
+		fight.ClickTile(0);
+
+		var preview = fight.PreviewShot(1).Value;
+		AssertInt(fight.SelectedUnit.Damage).IsEqual(3);
+		AssertInt(preview.Damage).IsEqual(1);
+		AssertInt(preview.RemainingHp).IsEqual(0);
+		AssertInt(fight.Enemy.Hp).IsEqual(1);
+		AssertBool(fight.ClickTile(1)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(preview.RemainingHp);
+		AssertBool(fight.PreviewShot(1).HasValue).IsFalse();
 	}
 
 	[TestCase]
