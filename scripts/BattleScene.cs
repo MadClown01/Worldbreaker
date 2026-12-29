@@ -49,6 +49,7 @@ public partial class BattleScene : Node3D
 	private readonly Queue<(PhysicsRayQueryParameters3D Ray, MouseButton Button)> _clickRays = new();
 	private readonly PhysicsRayQueryParameters3D _hoverRay = new() { CollideWithAreas = true, CollideWithBodies = false };
 	private readonly ImmediateMesh _movementArrow = new();
+	private readonly ImmediateMesh _movementBoundary = new();
 	private Label3D _damagePreview;
 	private Vector2? _pointerPosition;
 	private Label _tileIdentifier;
@@ -393,6 +394,18 @@ public partial class BattleScene : Node3D
 
 	private void AddOrderPreview()
 	{
+		AddChild(new MeshInstance3D
+		{
+			Name = "MovementBoundary",
+			Mesh = _movementBoundary,
+			MaterialOverride = new StandardMaterial3D
+			{
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+				VertexColorUseAsAlbedo = true
+			},
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+		});
 		AddChild(new MeshInstance3D
 		{
 			Name = "MovementPreview",
@@ -966,7 +979,10 @@ public partial class BattleScene : Node3D
 
 	private void RefreshTiles()
 	{
-		var reachable = _firefight.GetReachableTiles();
+		var reachable = _firefight.GetReachableTiles(out var movementArea);
+		_movementBoundary.ClearSurfaces();
+		if (!_targetingBombardment && !_bombardmentIncoming)
+			UI.MovementBoundary.Draw(_movementBoundary, movementArea);
 		foreach (var (id, view) in _tileViews)
 		{
 			if (view.Data.Terrain == TerrainType.City)
@@ -981,16 +997,10 @@ public partial class BattleScene : Node3D
 
 			bool friendly = _firefight.FriendlyUnits.Any(unit => unit.Tile.Id == id && _firefight.CanOrder(unit));
 			bool target = _firefight.ShotDamageAt(id) > 0;
-			int moveCost = reachable.GetValueOrDefault(id);
-			view.InputRayPickable = friendly || target || moveCost > 0;
-			view.SetColor((friendly && _firefight.SelectedUnit?.Tile.Id == id, target, moveCost) switch
-			{
-				(true, _, _) => new Color(0.20f, 0.52f, 0.75f),
-				(_, true, _) => new Color(0.85f, 0.45f, 0.18f),
-				(_, _, 1) => new Color(0.25f, 0.57f, 0.42f),
-				(_, _, 2) => new Color(0.22f, 0.43f, 0.34f),
-				_ => view.BaseColor
-			});
+			view.InputRayPickable = friendly || target || reachable.ContainsKey(id);
+			bool selected = friendly && _firefight.SelectedUnit?.Tile.Id == id;
+			view.SetColor(selected ? new Color(0.20f, 0.52f, 0.75f)
+				: target ? new Color(0.85f, 0.45f, 0.18f) : view.BaseColor);
 		}
 	}
 }

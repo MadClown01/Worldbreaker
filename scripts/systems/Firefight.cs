@@ -236,8 +236,16 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		return true;
 	}
 
-	public IReadOnlyDictionary<int, int> GetReachableTiles() =>
-		FindMovementRoutes().Where(entry => CanMoveInto(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value.Cost);
+	public IReadOnlyDictionary<int, int> GetReachableTiles() => GetReachableTiles(out _);
+
+	public IReadOnlyDictionary<int, int> GetReachableTiles(out IEnumerable<Tile> movementArea)
+	{
+		var routes = FindMovementRoutes();
+		var destinations = routes.Where(entry => CanMoveInto(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value.Cost);
+		// Include the origin and occupied crossings so the perimeter has no gaps around units.
+		movementArea = destinations.Count == 0 ? [] : routes.Keys.Select(id => board[id]).Append(SelectedUnit.Tile);
+		return destinations;
+	}
 
 	public sealed record OverwatchShot(Unit Shooter, Tile Target);
 	public sealed record Movement(IReadOnlyList<Tile> Path, IReadOnlyList<OverwatchShot> Shots, int IncomingDamage);

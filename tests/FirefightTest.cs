@@ -852,6 +852,25 @@ public class FirefightTest
 	}
 
 	[TestCase]
+	public void TankMovementAreaIncludesCrossingsAndShrinksWithRemainingActions()
+	{
+		var line = Enumerable.Range(0, 5).Select(id => new Tile { Id = id, NeighborIds = { id + 1 } }).ToArray();
+		var fight = CreateFight(line[2], new Tile { Id = 9 }, line[0], line[1], line[3], line[4]);
+		fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, line[0]);
+		AssertBool(fight.ClickTile(0)).IsTrue();
+
+		var destinations = fight.GetReachableTiles(out var area);
+		AssertInt(destinations[3]).IsEqual(3);
+		AssertBool(destinations.ContainsKey(2)).IsFalse();
+		AssertBool(area.ToHashSet().SetEquals(line.Take(4))).IsTrue();
+
+		AssertBool(fight.ClickTile(1)).IsTrue();
+		destinations = fight.GetReachableTiles(out area);
+		AssertInt(destinations[3]).IsEqual(2);
+		AssertBool(area.ToHashSet().SetEquals(line.Skip(1).Take(3))).IsTrue();
+	}
+
+	[TestCase]
 	public void UnitWithOnlyAnOccupiedExitCanStillMovePastIt()
 	{
 		var infantry = new Tile { Id = 0, NeighborIds = { 2 } };

@@ -28,7 +28,9 @@ internal static class CityMesh
 
 	public static ArrayMesh BuildOutline(TileModel tile, float faceScale)
 	{
-		const float innerScale = 0.925f;
+		const int dashesPerEdge = 3;
+		const float innerScale = 0.885f;
+		const float outerScale = 0.955f;
 		// Follow each sloping face just above the roads.
 		var origin = tile.Center + tile.SurfaceNormal * 0.014f;
 		using var outline = new SurfaceTool();
@@ -38,7 +40,13 @@ internal static class CityMesh
 		{
 			var a = (corners[i] - tile.Center) * faceScale;
 			var b = (corners[(i + 1) % corners.Count] - tile.Center) * faceScale;
-			Quad(outline, origin + a * innerScale, origin + a, origin + b, origin + b * innerScale, Colors.White);
+			for (int dash = 0; dash < dashesPerEdge; dash++)
+			{
+				var left = a.Lerp(b, (dash + 0.15f) / dashesPerEdge);
+				var right = a.Lerp(b, (dash + 0.85f) / dashesPerEdge);
+				Quad(outline, origin + left * innerScale, origin + left * outerScale,
+					origin + right * outerScale, origin + right * innerScale, Colors.White);
+			}
 		}
 		return outline.Commit();
 	}

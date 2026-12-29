@@ -11,6 +11,24 @@ namespace Worldbreaker.Tests;
 public class HexasphereTest
 {
 	[TestCase]
+	public void MovementBoundaryRemovesSharedEdgesAndTracesHoles()
+	{
+		var tiles = Hexasphere.Create(3, 6f);
+		var pentagon = tiles.First(tile => tile.IsPentagon);
+		var neighbor = tiles[pentagon.NeighborIds[0]];
+		var pair = UI.MovementBoundary.FindEdges([pentagon, neighbor]);
+		AssertInt(pair.Count).IsEqual(5 + 6 - 2);
+		using var boundary = new ImmediateMesh();
+		UI.MovementBoundary.Draw(boundary, [pentagon, neighbor]);
+		// One continuous blue strip and its backing per exposed edge.
+		AssertInt(boundary.GetFaces().Length).IsEqual(pair.Count * 2 * 6);
+		AssertBool(pair.Keys.Any(edge => neighbor.Vertices.Contains(edge.Start) && neighbor.Vertices.Contains(edge.End)
+			&& pentagon.Vertices.Contains(edge.Start) && pentagon.Vertices.Contains(edge.End))).IsFalse();
+		AssertInt(UI.MovementBoundary.FindEdges(tiles.Except([pentagon])).Count).IsEqual(5);
+		AssertInt(UI.MovementBoundary.FindEdges(tiles).Count).IsEqual(0);
+	}
+
+	[TestCase]
 	public void PastureFitsEveryTileAndStaysWithinTriangleBudget()
 	{
 		const float scale = UI.Tile.FaceScale;
@@ -331,7 +349,7 @@ public class HexasphereTest
 			var perimeter = tile.GetNode<MeshInstance3D>("CityPerimeter");
 			var paving = tile.GetNode<MeshInstance3D>("CityPaving");
 			var outline = tile.GetNode<MeshInstance3D>("CityOutline");
-			AssertInt(outline.Mesh.GetFaces().Length).IsEqual(data.Vertices.Count * 6);
+			AssertInt(outline.Mesh.GetFaces().Length).IsEqual(data.Vertices.Count * 3 * 6);
 			var material = (StandardMaterial3D)outline.MaterialOverride;
 			tile.SetCityControl(false);
 			var enemyColor = material.AlbedoColor;

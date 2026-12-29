@@ -44,7 +44,7 @@ Make [mountains](scripts/MountainMesh.cs) read as impassable from above. Give ea
 
 ### Cities
 
-Use the [Foundry Hive](concept-art/approved/city-foundry-hive.png) as the approved city reference. Keep the ivory roofs, dark iron, amber windows and looping industrial roads faction-neutral. Reserve faction colours for the outline.
+Use the [Foundry Hive](concept-art/approved/city-foundry-hive.png) as the approved city reference. Keep the ivory roofs, dark iron, amber windows and looping industrial roads faction-neutral. Show ownership with a dashed faction-coloured outline just inside the solid neon-blue movement boundary.
 
 - Export [the Blender source](art/city/FoundryHive.blend) to [foundry_hive.glb](assets/foundry_hive.glb) with active vertex colours for baked occlusion. Preserve the shared origin and mesh names `CityPerimeter`, `CityCenter` and `CityPaving`.
 - [build.py](art/city/build.py) regenerates both files in Blender 4.5 and overwrites manual edits.
