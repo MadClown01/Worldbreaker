@@ -64,6 +64,13 @@ Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-propor
 
 Use [Factory Worker](concept-art/rebel-militia-factory-worker-01.png) as the approved militia concept. [Model](assets/militia.glb) Keep the face hidden behind a welding hood. The leather apron and industrial prosthetics identify the worker’s trade, while the red-orange armband marks allegiance.
 
+### Field gun
+
+Use [Badger](concept-art/field-gun-02-badger.png) as the approved reference. The [prefab](prefabs/field_gun.tscn) pairs the [gun](assets/badger.glb) with a [seated gunner and standing loader](assets/field_gun_crew.glb) adapted from the infantry mesh.
+
+- Keep the short elevated barrel, layered shield and blue recognition stripes visible from above. Both models face local +Z and share the infantry scale of 0.56.
+- The [standalone loader](assets/field_gun_loader.glb) holds a shell and faces local +Z with the origin between the boots.
+
 ### Medium tank
 
 Use [04 Bastion × Harrow](concept-art/medium-tank-04-bastion-harrow.png) as the approved modelling reference. [Model](assets/medium_tank.glb) · [Prefab](prefabs/medium_tank.tscn)

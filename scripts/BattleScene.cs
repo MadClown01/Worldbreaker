@@ -255,7 +255,7 @@ public partial class BattleScene : Node3D
 		var badge = AddBadge($"Unit_{unit.Id}");
 		var presenter = unit.Kind switch
 		{
-			Firefight.UnitKind.FieldGun => new UnitPresenter(FieldGunScene, tile, "FieldGun", new Vector3(0.82f, 0.62f, 1.48f), badge),
+			Firefight.UnitKind.FieldGun => new UnitPresenter(FieldGunScene, tile, "FieldGun", new Vector3(1.58f, 1.01f, 1.6f), badge),
 			Firefight.UnitKind.MediumTank => new UnitPresenter(MediumTankScene, tile, "MediumTank", new Vector3(1f, 0.72f, 1.58f), badge),
 			Firefight.UnitKind.Militia => new UnitPresenter(MilitiaScene, tile, unit.IsFriendly, badge),
 			_ => new UnitPresenter(InfantryScene, tile, unit.IsFriendly, badge)
@@ -766,7 +766,7 @@ public partial class BattleScene : Node3D
 
 	private static float ShotHeight(Firefight.Unit unit) => unit.Kind switch
 	{
-		Firefight.UnitKind.FieldGun => 0.52f,
+		Firefight.UnitKind.FieldGun => 0.79f,
 		Firefight.UnitKind.MediumTank => 0.54f,
 		_ => UnitPresenter.RifleHeight
 	};

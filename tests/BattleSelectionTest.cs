@@ -112,6 +112,22 @@ public class BattleSelectionTest
 	public async Task SelectingAnotherEntityClearsFriendlyOrders(string baseName, string title, string health) =>
 		await WithBattle(scene => CheckSelection(scene, baseName, title, health));
 
+	[TestCase]
+	public async Task FieldGunSelectionCoversBarrelAndCrew() => await WithBattle(scene =>
+	{
+		var unit = (Node3D)scene.FindChild("FieldGun", owned: false);
+		var hitbox = unit.GetNode<Area3D>("SelectionArea").GetChild<CollisionShape3D>(0);
+		var size = ((BoxShape3D)hitbox.Shape).Size;
+		var bounds = new Aabb(hitbox.Position - size / 2, size).Grow(0.01f);
+		foreach (var path in new[] { "Barrel", "Crew/Gunner", "Crew/Loader" })
+		{
+			var mesh = unit.GetNode<MeshInstance3D>($"field_gun/{path}");
+			var localTransform = unit.GlobalTransform.AffineInverse() * mesh.GlobalTransform;
+			AssertBool(bounds.Encloses(localTransform * mesh.GetAabb())).IsTrue();
+		}
+		return Task.CompletedTask;
+	});
+
 	[TestCase("FieldGun", "Range 3 · Damage 3", "10 HP · 2/2 AP")]
 	[TestCase("MediumTank", "Range 2 · Damage 3", "20 HP · 3/3 AP")]
 	public async Task InspectingSupportUnitShowsItsCombatStats(string nodeName, string expectedStats, string expectedHealthAndAp) => await WithBattle(async scene =>
