@@ -128,6 +128,8 @@ public partial class BattleScene : Node3D
 		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, deployment[1]));
 		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, deployment[2]));
 		AddUnitPresenter(_firefight.Enemy);
+		foreach (var city in tiles.Where(tile => tile.Terrain == TerrainType.City))
+			AddUnitPresenter(_firefight.AddCityGarrison(city));
 		AddBase(_firefight.FriendlyBase.Tile, Inspection.FriendlyBase);
 		AddBase(generatorTile, Inspection.ShieldGenerator);
 		var enemyBase = AddBase(_firefight.EnemyBase.Tile, Inspection.EnemyBase);

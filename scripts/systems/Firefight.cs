@@ -26,6 +26,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 	private enum Phase { Player, EnemyMoving, EnemyAiming, EnemyRecovering }
 	private Phase _phase = Phase.Player;
+	private bool _openingPlayerTurn = true;
 	private Tile _enemyShotTarget;
 
 	private readonly Dictionary<int, Unit> _units = new()
@@ -50,6 +51,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public Unit GetUnit(int id) => _units[id];
 
 	internal Unit AddFriendlyUnit(UnitKind kind, Tile tile) => AddUnit(tile, true, kind);
+
+	internal Unit AddCityGarrison(Tile city) => AddUnit(city, false, UnitKind.LineInfantry);
 
 	private Unit AddUnit(Tile tile, bool friendly, UnitKind kind, int? actionsRemaining = null)
 	{
@@ -270,7 +273,10 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			// All defenders covering the same crossing fire simultaneously.
 			foreach (var shooter in defenders)
 			{
-				if (fired.Contains(shooter.Id) || !IsInRange(shooter, path[i].Id) || IsInRange(shooter, path[i - 1].Id))
+				if (fired.Contains(shooter.Id) || !IsInRange(shooter, path[i].Id))
+					continue;
+				// Some starting units deploy inside a garrison's range.
+				if (!(_openingPlayerTurn && shooter.IsGarrison) && IsInRange(shooter, path[i - 1].Id))
 					continue;
 				fired.Add(shooter.Id);
 				shots.Add(new(shooter, path[i]));
@@ -396,11 +402,14 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (!CanEndTurn)
 			return false;
 
+		_openingPlayerTurn = false;
 		DeselectFriendly();
 		foreach (var enemy in EnemyUnits.Where(unit => unit.IsAlive).ToArray())
 		{
 			_units[enemy.Id] = enemy with { ActionsRemaining = GetUnitActionsPerTurn(enemy.Kind), ShotTarget = null };
-			_enemyTurns.Enqueue(enemy.Id);
+			if (!enemy.IsGarrison || FriendlyUnits.Any(unit => unit.IsAlive && IsInRange(enemy, unit.Tile.Id))
+				|| IsInRange(enemy, FriendlyBase.Tile.Id))
+				_enemyTurns.Enqueue(enemy.Id);
 		}
 		_phase = _enemyTurns.Count > 0 ? Phase.EnemyMoving : Phase.EnemyRecovering;
 		return true;
@@ -416,7 +425,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		_enemyShotTarget = null;
 		var enemy = ActingEnemy;
 
-		var routes = FindMovementRoutes(enemy.Tile.Id, int.MaxValue);
+		var routes = FindMovementRoutes(enemy.Tile.Id, enemy.IsGarrison ? 0 : int.MaxValue);
 		var targets = from unit in FriendlyUnits
 					  where unit.IsAlive
 					  from route in routes
@@ -528,6 +537,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		public int ActionsRemaining { get; init; } = GetUnitActionsPerTurn(Kind);
 		public Tile ShotTarget { get; init; }
 		public bool IsAlive => Hp > 0;
+		public bool IsGarrison => !IsFriendly && Kind == UnitKind.LineInfantry && Tile.Terrain == TerrainType.City;
 		public bool CanOverwatch => IsAlive && ActionsRemaining > 0 && ShotTarget is null;
 		public int Damage => Kind is UnitKind.Militia or UnitKind.LineInfantry ? 2 : 3;
 		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank or UnitKind.LineInfantry => 2, _ => 1 };

@@ -8,7 +8,8 @@ internal static class PlanetTerrain
 {
 	private const int GeneratedMountainCount = 8;
 	private static readonly int[] FixedMountainIds = [36, 84, 91];
-	private static readonly int[] CityTileIds = [28, 43, 62, 63];
+	private const int FixedOceanId = 63;
+	private static readonly int[] CityTileIds = [28, 43, 62];
 	private static readonly int[] PineForestIds = [3, 39, 61, 87];
 	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
 
@@ -27,13 +28,16 @@ internal static class PlanetTerrain
 				tiles[id].Terrain = TerrainType.City;
 		}
 
+		if (FixedOceanId < tiles.Count)
+			tiles[FixedOceanId].Terrain = TerrainType.Ocean;
+
 		var terrainCandidates = tiles.Where(tile => tile.Terrain == TerrainType.Grass && !opening.Contains(tile.Id))
 			.Select(tile => (Tile: tile, Elevation: Elevation(tile.SurfaceNormal, continentCenter)))
 			.OrderBy(entry => entry.Elevation)
 			.ThenBy(entry => entry.Tile.Id)
 			.ToArray();
 
-		// Generate half the board as ocean before applying fixed mountain overrides.
+		// Fixed ocean is additional to the generated half of the board.
 		foreach (var entry in terrainCandidates.Take(tiles.Count / 2))
 			entry.Tile.Terrain = TerrainType.Ocean;
 

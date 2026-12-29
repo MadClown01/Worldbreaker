@@ -199,12 +199,12 @@ public class HexasphereTest
 		var forests = tiles.Where(tile => tile.HasPineForest).ToArray();
 		AssertInt(forests.Length).IsEqual(4);
 		AssertBool(forests.All(tile => tile.Terrain == TerrainType.Grass && tile.IsPassable)).IsTrue();
-		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ocean)).IsEqual(46);
-		foreach (int id in new[] { 58, 60, 85 })
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ocean)).IsEqual(47);
+		foreach (int id in new[] { 58, 60, 63, 85 })
 			AssertBool(tiles[id].Terrain == TerrainType.Ocean).IsTrue();
 
-		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.City)).IsEqual(4);
-		foreach (int id in new[] { 28, 43, 62, 63 })
+		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.City)).IsEqual(3);
+		foreach (int id in new[] { 28, 43, 62 })
 		{
 			AssertBool(tiles[id].Terrain == TerrainType.City).IsTrue();
 			AssertBool(tiles[id].IsPassable).IsTrue();
@@ -319,7 +319,6 @@ public class HexasphereTest
 	[TestCase(28)]
 	[TestCase(43)]
 	[TestCase(62)]
-	[TestCase(63)]
 	public void OccupiedCityKeepsRoadsAndLowBuildingsClearOfTheTank(int id)
 	{
 		var data = Hexasphere.Create(3, 6f)[id];

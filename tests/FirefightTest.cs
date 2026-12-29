@@ -8,6 +8,52 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class FirefightTest
 {
+	[TestCase]
+	public void OpeningGarrisonFiresOnceOnMovementAlreadyInRange()
+	{
+		var start = new Tile { Id = 31, NeighborIds = { 61 } };
+		var approach = new Tile { Id = 61, NeighborIds = { 31, 62 } };
+		var city = new Tile { Id = 62, Terrain = TerrainType.City, NeighborIds = { 61 } };
+		var fight = CreateFight(start, new Tile { Id = 1 }, approach, city);
+		var guard = fight.AddCityGarrison(city);
+
+		fight.ClickTile(start.Id);
+		AssertInt(fight.PreviewMovement(approach.Id).IncomingDamage).IsEqual(2);
+		AssertBool(fight.GetUnit(guard.Id).CanOverwatch).IsTrue();
+		AssertBool(fight.ClickTile(approach.Id)).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(8);
+		AssertBool(fight.GetUnit(guard.Id).CanOverwatch).IsFalse();
+		AssertBool(fight.ClickTile(start.Id)).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(8);
+	}
+
+	[TestCase]
+	public void GarrisonHoldsCityAndFiresWhenTargetEntersRange()
+	{
+		var start = new Tile { Id = 0, NeighborIds = { 2 } };
+		var approach = new Tile { Id = 2, NeighborIds = { 0, 3 } };
+		var road = new Tile { Id = 3, NeighborIds = { 2, 4 } };
+		var city = new Tile { Id = 4, Terrain = TerrainType.City, NeighborIds = { 3 } };
+		var fight = CreateFight(start, new Tile { Id = 1 }, approach, road, city);
+		var guard = fight.AddCityGarrison(city);
+
+		fight.TryEndPlayerTurn();
+		while (fight.ActingEnemy is not null)
+			fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertInt(fight.GetUnit(guard.Id).Tile.Id).IsEqual(city.Id);
+		AssertInt(fight.Friendly.Hp).IsEqual(10);
+
+		fight.ClickTile(start.Id);
+		AssertBool(fight.ClickTile(approach.Id)).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(8);
+		fight.TryEndPlayerTurn();
+		fight.ResolveEnemyAttack();
+		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(6);
+		AssertInt(fight.GetUnit(guard.Id).Tile.Id).IsEqual(city.Id);
+	}
+
 	[TestCase(false)]
 	[TestCase(true)]
 	public void CrossingFireMatchesPreviewAndStopsOnlyLethalMoves(bool lethal)

@@ -68,9 +68,11 @@ public class BattleSelectionTest
 				frontier.Enqueue(tiles[neighbor]);
 		}
 		var cities = tiles.Values.Where(view => view.Data.Terrain == TerrainType.City).ToArray();
-		AssertInt(cities.Length).IsEqual(4);
+		AssertInt(cities.Length).IsEqual(3);
 		foreach (var city in cities)
 		{
+			AssertBool(city.HasNode("InfantrySquad")).IsTrue();
+			AssertBool(city.GetNode<MeshInstance3D>("CityCenter").Visible).IsFalse();
 			var outline = city.GetNode<MeshInstance3D>("CityOutline");
 			var color = ((StandardMaterial3D)outline.MaterialOverride).AlbedoColor;
 			AssertBool(color.R > color.B).IsTrue();
@@ -167,20 +169,25 @@ public class BattleSelectionTest
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
 		produce.EmitSignal(BaseButton.SignalName.Pressed);
 		AssertString(requisition.Text).IsEqual("Requisition: 0 (+10/turn)");
-		AssertInt(badges.GetChildCount()).IsEqual(8);
+		AssertInt(badges.GetChildCount()).IsEqual(11);
 		var recruit = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Actions == 0);
 		AssertBool(recruit.Display.Overwatch).IsFalse();
 		AssertBool(recruit.Display.Kind == kind).IsTrue();
 		AssertBool(recruit.LineInfantry is not null && recruit.LineInfantry != recruit.Infantry).IsTrue();
 		var squads = scene.FindChildren("InfantrySquad", "Node3D", owned: false);
 		var infantrySquads = squads.Where(squad => squad.GetChildren().Any(child => child.SceneFilePath == "res://assets/infantry.glb"));
-		AssertInt(infantrySquads.Count()).IsEqual(3);
+		AssertInt(infantrySquads.Count()).IsEqual(6);
 		AssertBool(recruit.Display.Friendly && !recruit.Display.Ready && !recruit.Display.Fired).IsTrue();
 	});
 
-	[TestCase]
-	public async Task EnemyTurnAddsInfantryAndMilitiaToTheBoard() => await WithBattle(async scene =>
+	[TestCase(false)]
+	[TestCase(true)]
+	public async Task EnemyReinforcementsUseSpaceBesideGarrison(bool extraSpace) => await WithBattle(async scene =>
 	{
+		// With tile 28 occupied, open a second deployment tile to exercise militia presentation.
+		if (extraSpace)
+			scene.GetNode<TileView>("Tile_25").Data.Terrain = TerrainType.Grass;
+
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var badges = hud.GetNode<Control>("UnitBadges");
 		var wait = hud.GetNode<Button>("WaitButton");
@@ -189,13 +196,18 @@ public class BattleSelectionTest
 		hud.GetNode<Button>("EndTurnButton").EmitSignal(BaseButton.SignalName.Pressed);
 
 		var tree = scene.GetTree();
-		for (int i = 0; i < 30 && badges.GetChildCount() < 9; i++)
+		for (int i = 0; i < 60 && badges.GetChildCount() < 11; i++)
 			await tree.ToSignal(tree.CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
 
 		var enemies = badges.GetChildren().OfType<UnitBadge>().Where(b => !b.Display.Friendly);
 		AssertString(hud.GetNode<Label>("RequisitionLabel").Text).IsEqual("Requisition: 20 (+10/turn)");
 		AssertInt(enemies.Count(b => b.Display.Kind == Firefight.UnitKind.Infantry)).IsEqual(2);
-		var militia = enemies.Single(b => b.Display.Kind == Firefight.UnitKind.Militia);
+		AssertBool(scene.GetNode<TileView>("Tile_28").HasNode("InfantrySquad")).IsTrue();
+		var militia = enemies.SingleOrDefault(b => b.Display.Kind == Firefight.UnitKind.Militia);
+		AssertBool(militia is not null).IsEqual(extraSpace);
+		if (!extraSpace)
+			return;
+
 		AssertBool(militia.Militia is not null).IsTrue();
 		var workers = scene.FindChildren("Soldier*", "Node3D", owned: false)
 			.Where(node => node.SceneFilePath == "res://assets/militia.glb").ToArray();
@@ -323,12 +335,14 @@ public class BattleSelectionTest
 		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 
 		var badges = scene.GetNode<Control>("BattleHud/UnitBadges").GetChildren().OfType<UnitBadge>().ToArray();
-		AssertInt(badges.Length).IsEqual(7);
+		AssertInt(badges.Length).IsEqual(10);
 		var infantry = badges.Single(b => b.Display.Friendly && b.Display.Kind == Firefight.UnitKind.Infantry);
 		AssertBool(infantry.Display.Selected && infantry.Display.Ready).IsTrue();
 		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn);
-		AssertBool(badges.Single(b => !b.Display.Friendly && b.Display.Kind.HasValue).Display.Actions.HasValue).IsFalse();
-		AssertInt(badges.Where(b => b.Display.Kind.HasValue).Select(b => b.Display.Kind).Distinct().Count()).IsEqual(3);
+		var enemies = badges.Where(b => !b.Display.Friendly && b.Display.Kind.HasValue).ToArray();
+		AssertBool(enemies.All(b => !b.Display.Actions.HasValue)).IsTrue();
+		AssertInt(enemies.Count(b => b.Display.Kind == Firefight.UnitKind.LineInfantry)).IsEqual(3);
+		AssertBool(enemies.Where(b => b.Display.Kind == Firefight.UnitKind.LineInfantry).All(b => b.Display.Overwatch)).IsTrue();
 		var baseBadges = badges.Where(b => b.Display.Kind is null && !b.Display.Shield).ToArray();
 		AssertInt(baseBadges.Length).IsEqual(2);
 		AssertBool(baseBadges.All(b => b.BaseIcon?.ResourcePath == "res://assets/ui/units/base.svg"
@@ -383,7 +397,7 @@ public class BattleSelectionTest
 		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn - 1);
 		AssertBool(infantry.Display.Fired).IsFalse();
 		await ClickTile(camera, destination);
-		AssertString(card.GetNode<Label>("Details/Health").Text).IsEqual("10 HP · 1/2 AP");
+		AssertString(card.GetNode<Label>("Details/Health").Text).IsEqual("8 HP · 1/2 AP");
 	}
 
 	private static Task ClickTile(BattleCamera camera, TileView tile, MouseButton button = MouseButton.Left) =>
