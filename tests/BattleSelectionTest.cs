@@ -205,6 +205,35 @@ public class BattleSelectionTest
 		AssertBool(recruit.Display.Friendly && !recruit.Display.Ready && !recruit.Display.Fired).IsTrue();
 	});
 
+	[TestCase]
+	public async Task FleetCanWaitAndStillFireManually() => await WithBattle(async scene =>
+	{
+		var hud = scene.GetNode<CanvasLayer>("BattleHud");
+		var menu = hud.GetNode<Control>("FleetAbilities");
+		var wait = hud.GetNode<Button>("WaitButton");
+		var next = hud.GetNode<Button>("EndTurnButton");
+		var strike = menu.GetNode<Button>("Abilities/BombardmentButton");
+		var card = hud.GetNode<Control>("UnitCard");
+		AssertBool(strike.IsVisibleInTree() && !strike.Disabled).IsTrue();
+		for (int i = 0; i < 4 && card.Visible; i++)
+			wait.EmitSignal(BaseButton.SignalName.Pressed);
+
+		AssertBool(menu.Visible && wait.Visible).IsTrue();
+		AssertBool(card.Visible).IsFalse();
+		AssertString(next.Text).IsEqual("Next Order (Enter)");
+		wait.EmitSignal(BaseButton.SignalName.Pressed);
+		AssertString(next.Text).IsEqual("End Turn (Enter)");
+
+		AssertBool(strike.IsVisibleInTree() && !strike.Disabled).IsTrue();
+		strike.ButtonPressed = true;
+		AssertBool(next.Disabled).IsTrue();
+		await ClickTile(scene.GetNode<BattleCamera>("Camera3D"), scene.GetNode<TileView>("Area3D"));
+		var tree = scene.GetTree();
+		await tree.ToSignal(tree.CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+		AssertBool(strike.Disabled && !next.Disabled).IsTrue();
+		AssertString(next.Text).IsEqual("End Turn (Enter)");
+	});
+
 	[TestCase(false)]
 	[TestCase(true)]
 	public async Task EnemyReinforcementsUseSpaceBesideGarrison(bool extraSpace) => await WithBattle(async scene =>
@@ -216,7 +245,7 @@ public class BattleSelectionTest
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var badges = hud.GetNode<Control>("UnitBadges");
 		var wait = hud.GetNode<Button>("WaitButton");
-		for (int i = 0; i < 4 && wait.Visible; i++)
+		for (int i = 0; i < 5 && wait.Visible; i++)
 			wait.EmitSignal(BaseButton.SignalName.Pressed);
 		hud.GetNode<Button>("EndTurnButton").EmitSignal(BaseButton.SignalName.Pressed);
 

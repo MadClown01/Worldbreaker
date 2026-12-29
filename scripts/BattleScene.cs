@@ -57,7 +57,7 @@ public partial class BattleScene : Node3D
 	private int? _hoveredTileId;
 	private int? _previewTileId;
 	private readonly List<UnitBadge> _previewShooters = new();
-	private enum Inspection { None, Unit, FriendlyBase, EnemyBase, ShieldGenerator }
+	private enum Inspection { None, Unit, FriendlyBase, EnemyBase, ShieldGenerator, Fleet }
 	private int _inspectedUnitId;
 	private Inspection _inspection;
 
@@ -81,6 +81,7 @@ public partial class BattleScene : Node3D
 	private Button _endTurnButton;
 	private Button _waitButton;
 	private readonly Dictionary<Firefight.UnitKind, Button> _produceButtons = new();
+	private Label _fleetTitle;
 	private Button _bombardmentButton;
 	private Label _bombardmentStatus;
 	private bool _targetingBombardment;
@@ -155,9 +156,10 @@ public partial class BattleScene : Node3D
 		BindProductionButton(Firefight.UnitKind.LineInfantry, "Details/ProduceLineInfantryButton");
 		BindProductionButton(Firefight.UnitKind.FieldGun, "Details/ProduceFieldGunButton");
 		BindProductionButton(Firefight.UnitKind.MediumTank, "Details/ProduceHarrowButton");
-		var fleetAbilities = GetNode<Control>("BattleHud/FleetAbilities");
-		_bombardmentButton = fleetAbilities.GetNode<Button>("Abilities/BombardmentButton");
-		_bombardmentStatus = fleetAbilities.GetNode<Label>("Abilities/BombardmentStatus");
+		var abilities = GetNode<Control>("BattleHud/FleetAbilities/Abilities");
+		_fleetTitle = abilities.GetNode<Label>("Title");
+		_bombardmentButton = abilities.GetNode<Button>("BombardmentButton");
+		_bombardmentStatus = abilities.GetNode<Label>("BombardmentStatus");
 		_bombardmentButton.Toggled += OnBombardmentToggled;
 		_shotAudio = GetNode<AudioStreamPlayer>("ShotAudio");
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
@@ -278,7 +280,7 @@ public partial class BattleScene : Node3D
 		if (unit is not null)
 		{
 			AddUnitPresenter(unit);
-			SelectNextOrder();
+			SelectNextOrder(afterProduction: true);
 		}
 		Refresh();
 	}
@@ -343,6 +345,7 @@ public partial class BattleScene : Node3D
 	{
 		if (@event.IsActionPressed("ui_cancel"))
 		{
+			_targetingBombardment = false;
 			_firefight.DeselectFriendly();
 			_inspection = Inspection.None;
 			Refresh();
@@ -626,6 +629,12 @@ public partial class BattleScene : Node3D
 		if (_inspection == Inspection.FriendlyBase && _firefight.HasProductionOrder)
 		{
 			_firefight.WaitForProduction();
+			SelectNextOrder(afterProduction: true);
+		}
+		else if (_inspection == Inspection.Fleet && _firefight.HasFleetOrder)
+		{
+			_firefight.WaitForFleet();
+			_inspection = Inspection.None;
 			SelectNextOrder();
 		}
 		else if (_firefight.HasOrders(_firefight.SelectedUnit))
@@ -637,14 +646,29 @@ public partial class BattleScene : Node3D
 		Refresh();
 	}
 
-	private bool SelectNextOrder(int? after = null)
+	private bool SelectNextOrder(int? after = null, bool afterProduction = false)
 	{
-		var unit = _firefight.NextUnit(after);
-		if (_firefight.HasProductionOrder && (unit is null || after is int id && unit.Id <= id))
+		// Visit production and then the fleet before wrapping to the first unit.
+		if (afterProduction && _firefight.HasFleetOrder)
 		{
-			_firefight.DeselectFriendly();
-			_inspection = Inspection.FriendlyBase;
+			SelectFleet();
 			return true;
+		}
+
+		var unit = _firefight.NextUnit(after);
+		if (unit is null || after is int id && unit.Id <= id)
+		{
+			if (_firefight.HasProductionOrder)
+			{
+				_firefight.DeselectFriendly();
+				_inspection = Inspection.FriendlyBase;
+				return true;
+			}
+			if (_firefight.HasFleetOrder)
+			{
+				SelectFleet();
+				return true;
+			}
 		}
 
 		if (unit is null)
@@ -656,9 +680,17 @@ public partial class BattleScene : Node3D
 		return true;
 	}
 
+	private void SelectFleet()
+	{
+		_firefight.DeselectFriendly();
+		_inspection = Inspection.Fleet;
+	}
+
 	private void OnBombardmentToggled(bool pressed)
 	{
 		_targetingBombardment = pressed && _firefight.CanBombard && !_bombardmentIncoming;
+		if (_targetingBombardment)
+			SelectFleet();
 		Refresh();
 	}
 
@@ -667,7 +699,7 @@ public partial class BattleScene : Node3D
 		if (_targetingBombardment || _bombardmentIncoming || !_firefight.CanEndTurn)
 			return;
 
-		if (SelectNextOrder(_firefight.SelectedUnit?.Id))
+		if (SelectNextOrder(_firefight.SelectedUnit?.Id, afterProduction: _inspection == Inspection.FriendlyBase))
 		{
 			Refresh();
 			return;
@@ -855,7 +887,10 @@ public partial class BattleScene : Node3D
 			_bombardmentIncoming = false;
 			bool landed = _firefight.TryBombard(tile.Id);
 			if (landed)
+			{
 				ShowBombardmentImpact(surface + normal * 0.50f);
+				SelectNextOrder();
+			}
 			Refresh();
 		}));
 	}
@@ -920,6 +955,8 @@ public partial class BattleScene : Node3D
 		UpdateBadgePositions();
 		RefreshUnitCard();
 		RefreshTiles();
+		_fleetTitle.Modulate = _inspection == Inspection.Fleet && _firefight.HasFleetOrder
+			? new Color("a9ebbf") : Colors.White;
 		_bombardmentButton.Disabled = _bombardmentIncoming || !_firefight.CanBombard;
 		_bombardmentButton.SetPressedNoSignal(_targetingBombardment);
 		_bombardmentStatus.Text = _bombardmentIncoming ? "Strike incoming"
@@ -929,12 +966,13 @@ public partial class BattleScene : Node3D
 			: _firefight.BombardmentUsed ? "Used this turn"
 			: $"{Firefight.BombardmentDamage} damage · Once per turn";
 		bool canGuide = !_targetingBombardment && !_bombardmentIncoming && _firefight.CanEndTurn;
-		bool hasNext = _firefight.NextUnit() is not null || _firefight.HasProductionOrder;
-		_endTurnButton.Text = hasNext ? "Next Unit (Enter)" : "End Turn (Enter)";
+		bool hasNext = _firefight.NextUnit() is not null || _firefight.HasProductionOrder || _firefight.HasFleetOrder;
+		_endTurnButton.Text = hasNext ? "Next Order (Enter)" : "End Turn (Enter)";
 		_endTurnButton.Disabled = !canGuide;
 		_endTurnButton.Modulate = canGuide && !hasNext ? new Color("a9ebbf") : Colors.White;
 		_waitButton.Visible = canGuide && (_firefight.HasOrders(_firefight.SelectedUnit)
-			|| _inspection == Inspection.FriendlyBase && _firefight.HasProductionOrder);
+			|| _inspection == Inspection.FriendlyBase && _firefight.HasProductionOrder
+			|| _inspection == Inspection.Fleet && _firefight.HasFleetOrder);
 		_turnLabel.Text = _firefight.FriendlyBase.Hp == 0 ? "Defeat"
 			: _firefight.EnemyBase.Hp == 0 ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
@@ -958,7 +996,7 @@ public partial class BattleScene : Node3D
 			button.Visible = showProduction;
 			button.Disabled = !showProduction || _targetingBombardment || _bombardmentIncoming || !_firefight.CanProduce(kind);
 		}
-		_unitCard.Visible = _inspection != Inspection.None;
+		_unitCard.Visible = _inspection is not (Inspection.None or Inspection.Fleet);
 		if (!_unitCard.Visible)
 			return;
 

@@ -449,6 +449,24 @@ public class FirefightTest
 	}
 
 	[TestCase]
+	public void WaitingForFleetPreservesManualFireAndResetsNextTurn()
+	{
+		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 });
+		AssertBool(fight.HasFleetOrder).IsTrue();
+		fight.WaitForFleet();
+		AssertBool(fight.HasFleetOrder).IsFalse();
+		AssertBool(fight.CanBombard).IsTrue();
+		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertBool(fight.HasFleetOrder).IsTrue();
+		fight.EnableUnlimitedFleetAbilities();
+		AssertBool(fight.TryBombard(1)).IsTrue();
+		AssertBool(fight.HasFleetOrder).IsFalse();
+		AssertBool(fight.CanBombard).IsTrue();
+	}
+
+	[TestCase]
 	public void BombardmentHitsOneTileAndResetsOnTheNextPlayerTurn()
 	{
 		var friendly = new Tile { Id = 0 };

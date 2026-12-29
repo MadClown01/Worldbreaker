@@ -365,4 +365,4 @@ offset_right = -232.0
 offset_bottom = -20.0
 theme_override_font_sizes/font_size = 20
 text = "Wait (Space)"
-tooltip_text = "Skip this unit for now. Select it manually to give it orders this turn."
+tooltip_text = "Skip for now. Select manually to give orders later this turn."
