@@ -60,6 +60,14 @@ Use [09 Black B — Balanced proportions](concept-art/09-black-b-balanced-propor
 - **Materials.** Use restrained painted edge highlights to distinguish black wool, dark leather and smooth gunmetal.
 - **Faction cues.** Both sides wear the same kit. Use helmet stripes and shoulder plates to identify factions, taking cues from *Company of Heroes*. Use blue for invaders and provisionally use red-orange for rebels.
 
+#### Infantry modelling workflow
+
+- Start from [InfantryMaster.blend](art/infantry/InfantryMaster.blend) in Blender 4.3 or later. Save a copy for each variant. Keep editable sources under `art/` in a folder with `.gdignore` and game exports under `assets/`.
+- In Pose Mode, rotate the limbs from the shoulders and hips outwards. Adjust the coat and pauldrons separately. The rifle follows the right hand. Pose the left hand to meet it or hide the separate Rifle object for crew poses. Select all bones and press Alt+R, Alt+G and Alt+S to reset.
+- For a static variant, duplicate the posed meshes, convert them to meshes to bake the pose, then clear parenting while keeping transforms. Export only the baked objects as GLB. Keep vertex colours, Uniform and Faction materials, the origin between the boots and local +Z forward in Godot.
+- Review front, side and gameplay camera views before replacing an asset. Check faction colours, grip, foot placement and tile coverage. Finish Godot import before running GdUnit.
+- To reconstruct the original master, run `blender -b --factory-startup --python-exit-code 1 -P art/infantry/build.py` from the repository root. This overwrites the master from [infantry.glb](assets/infantry.glb) and discards manual changes. The script checks the source hash because its weights depend on triangle order.
+
 ### Rebel militia
 
 Use [Factory Worker](concept-art/rebel-militia-factory-worker-01.png) as the approved militia concept. [Model](assets/militia.glb) Keep the face hidden behind a welding hood. The leather apron and industrial prosthetics identify the worker’s trade, while the red-orange armband marks allegiance.

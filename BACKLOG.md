@@ -13,6 +13,11 @@
 
 ## Later work
 
+### Asset workflow
+
+- [ ] Automate the three [unit preview views](VISUAL_CONTEXT.md#infantry-modelling-workflow) for each new model.
+- [ ] Provide one command to build, check formatting, finish Godot import and run the relevant GdUnit tests.
+
 ### Opening the invasion
 
 - [ ] Start the invasion with a small expeditionary force at a single landing site.
