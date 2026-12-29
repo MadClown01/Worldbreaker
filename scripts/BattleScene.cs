@@ -26,6 +26,8 @@ public partial class BattleScene : Node3D
 	private const float PlanetRadius = 6f;
 	private const int FriendlyBaseTileId = 34;
 	private const int EnemyBaseTileId = 30;
+	private const double EnemyActionDelay = 0.35;
+	private const double OverwatchRecovery = 0.2;
 	private const float ShipFadeDuration = 0.35f;
 	private const float ShipOrbitSpeed = 0.022f;
 	private const float ReferenceOrbitRadius = PlanetRadius + 6.8f;
@@ -52,6 +54,7 @@ public partial class BattleScene : Node3D
 	private Label _tileIdentifier;
 	private int? _hoveredTileId;
 	private int? _previewTileId;
+	private readonly List<UnitBadge> _previewShooters = new();
 	private enum Inspection { None, Unit, FriendlyBase, EnemyBase, ShieldGenerator }
 	private int _inspectedUnitId;
 	private Inspection _inspection;
@@ -457,13 +460,31 @@ public partial class BattleScene : Node3D
 		}
 		else
 		{
-			DrawMovementArrow(_firefight.GetMovementPath(hovered.Data.Id));
+			var move = _firefight.PreviewMovement(hovered.Data.Id);
+			DrawMovementArrow(move.Path);
+			if (move.IncomingDamage == 0)
+				return;
+
+			foreach (var shot in move.Shots)
+			{
+				var badge = _units[shot.Shooter.Id].Badge;
+				badge.Refresh(badge.Display with { Threat = true });
+				_previewShooters.Add(badge);
+			}
+			var end = move.Path[^1];
+			_damagePreview.Position = end.Center + end.SurfaceNormal * 1.77f;
+			string lethal = move.IncomingDamage >= _firefight.SelectedUnit.Hp ? " · Lethal" : "";
+			_damagePreview.Text = $"Overwatch −{move.IncomingDamage} HP{lethal}";
+			_damagePreview.Show();
 		}
 	}
 
 	private void ClearOrderPreview()
 	{
 		_previewTileId = null;
+		foreach (var badge in _previewShooters)
+			badge.Refresh(badge.Display with { Threat = false });
+		_previewShooters.Clear();
 		_movementArrow.ClearSurfaces();
 		_damagePreview.Hide();
 	}
@@ -566,7 +587,7 @@ public partial class BattleScene : Node3D
 			return;
 
 		if (arrivalFrom is not null)
-			_units[unit.Id].MoveTo(tile, arrivalFrom.Center);
+			ShowMovement(_firefight.GetUnit(unit.Id), arrivalFrom);
 		else
 			ShowShot(unit, tile.Data);
 		if (!_firefight.HasOrders(_firefight.SelectedUnit))
@@ -651,14 +672,27 @@ public partial class BattleScene : Node3D
 			return;
 		}
 
-		var turn = CreateTween();
-		turn.TweenInterval(0.35);
-		turn.TweenCallback(Callable.From(() =>
+		var movement = CreateTween();
+		movement.TweenInterval(EnemyActionDelay);
+		movement.TweenCallback(Callable.From(PlayEnemyMovement));
+	}
+
+	private void PlayEnemyMovement()
+	{
+		double delay = EnemyActionDelay;
+		if (_firefight.MoveEnemy(out var arrivalFrom))
 		{
-			if (_firefight.MoveEnemy(out var arrivalFrom))
-				_units[enemy.Id].MoveTo(_tileViews[_firefight.ActingEnemy.Tile.Id], arrivalFrom.Center);
-		}));
-		turn.TweenInterval(0.35);
+			ShowMovement(_firefight.ActingEnemy, arrivalFrom);
+			Refresh();
+			if (_firefight.LastMovementShots.Count > 0)
+			{
+				_turnLabel.Text = "Overwatch";
+				delay = Math.Max(delay, _shotAudio.Stream.GetLength() + OverwatchRecovery);
+			}
+		}
+
+		var turn = CreateTween();
+		turn.TweenInterval(delay);
 		turn.TweenCallback(Callable.From(() =>
 		{
 			var attacker = _firefight.ActingEnemy;
@@ -670,6 +704,14 @@ public partial class BattleScene : Node3D
 		turn.TweenCallback(Callable.From(PlayEnemyTurn));
 	}
 
+	private void ShowMovement(Firefight.Unit mover, Tile arrivalFrom)
+	{
+		if (mover.IsAlive)
+			_units[mover.Id].MoveTo(_tileViews[mover.Tile.Id], arrivalFrom.Center);
+		foreach (var shot in _firefight.LastMovementShots)
+			ShowShot(shot.Shooter, shot.Target, mover);
+	}
+
 	private static float ShotHeight(Firefight.Unit unit) => unit.Kind switch
 	{
 		Firefight.UnitKind.FieldGun => 0.52f,
@@ -677,7 +719,7 @@ public partial class BattleScene : Node3D
 		_ => UnitPresenter.RifleHeight
 	};
 
-	private void ShowShot(Firefight.Unit attacker, Tile target)
+	private void ShowShot(Firefight.Unit attacker, Tile target, Firefight.Unit mover = null)
 	{
 		var shooter = _units[attacker.Id];
 		shooter.Face(target.Center - attacker.Tile.Center);
@@ -686,7 +728,8 @@ public partial class BattleScene : Node3D
 		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * ShotHeight(attacker);
 		bool hitBase = target == _firefight.FriendlyBase.Tile || target == _firefight.EnemyBase.Tile
 			|| target == _firefight.ShieldGenerator.Tile;
-		var end = target.Center + target.SurfaceNormal * (hitBase ? 0.4f : ShotHeight(_firefight.FriendlyUnits.FirstOrDefault(unit => unit.Tile == target && unit.IsAlive) ?? _firefight.Enemy));
+		var victim = mover ?? _firefight.FriendlyUnits.FirstOrDefault(unit => unit.Tile == target && unit.IsAlive) ?? _firefight.Enemy;
+		var end = target.Center + target.SurfaceNormal * (hitBase ? 0.4f : ShotHeight(victim));
 		var tracer = new MeshInstance3D
 		{
 			Position = (start + end) / 2f,
@@ -836,7 +879,8 @@ public partial class BattleScene : Node3D
 			bool showActions = unit.IsFriendly && _firefight.CanEndTurn;
 			presenter.Badge.Refresh(new UnitBadge.State(unit.Kind, unit.IsFriendly, unit.Hp,
 				showActions ? unit.ActionsRemaining : null, unit.ShotTarget is not null,
-				showActions && _firefight.HasOrders(unit), _firefight.SelectedUnit?.Id == id));
+				showActions && _firefight.HasOrders(unit), _firefight.SelectedUnit?.Id == id,
+				Overwatch: !_firefight.Finished && unit.CanOverwatch));
 		}
 		foreach (var (inspection, (building, badge)) in _bases)
 		{

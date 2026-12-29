@@ -224,32 +224,81 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		if (tileId == EnemyBase.Tile.Id || HasGeneratorAt(tileId) || EnemyAt(tileId) is not null)
 			return TryPlayerShot(tileId);
 
-		if (!CanMoveInto(tileId) || !FindMovementRoutes().TryGetValue(tileId, out var route))
+		var move = PreviewMovement(tileId);
+		if (move.Path.Count == 0)
 			return false;
 
-		arrivalFrom = board[route.Previous];
-		SpendActions(SelectedUnit with { Tile = board[tileId], ActionsRemaining = SelectedUnit.ActionsRemaining - route.Cost });
-		CaptureCity(board[tileId], true);
+		arrivalFrom = move.Path[^2];
+		SpendActions(ResolveMovement(SelectedUnit, move));
 		return true;
 	}
 
 	public IReadOnlyDictionary<int, int> GetReachableTiles() =>
 		FindMovementRoutes().Where(entry => CanMoveInto(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value.Cost);
 
-	public IReadOnlyList<Tile> GetMovementPath(int tileId)
+	public sealed record OverwatchShot(Unit Shooter, Tile Target);
+	public sealed record Movement(IReadOnlyList<Tile> Path, IReadOnlyList<OverwatchShot> Shots, int IncomingDamage);
+	public IReadOnlyList<OverwatchShot> LastMovementShots { get; private set; } = [];
+
+	public IReadOnlyList<Tile> GetMovementPath(int tileId) => PreviewMovement(tileId).Path;
+
+	public Movement PreviewMovement(int tileId)
 	{
 		var routes = FindMovementRoutes();
 		if (!CanMoveInto(tileId) || !routes.ContainsKey(tileId))
-			return Array.Empty<Tile>();
+			return new([], [], 0);
 
+		return PlanMovement(SelectedUnit, tileId, routes);
+	}
+
+	private Movement PlanMovement(Unit mover, int tileId, Dictionary<int, (int Cost, int Previous)> routes)
+	{
 		var path = new List<Tile> { board[tileId] };
-		while (routes.TryGetValue(tileId, out var route))
+		while (tileId != mover.Tile.Id)
 		{
-			tileId = route.Previous;
+			tileId = routes[tileId].Previous;
 			path.Add(board[tileId]);
 		}
 		path.Reverse();
-		return path;
+
+		var defenders = (mover.IsFriendly ? EnemyUnits : FriendlyUnits).Where(unit => unit.CanOverwatch);
+		var fired = new HashSet<int>();
+		var shots = new List<OverwatchShot>();
+		int damage = 0;
+		for (int i = 1; i < path.Count; i++)
+		{
+			// All defenders covering the same crossing fire simultaneously.
+			foreach (var shooter in defenders)
+			{
+				if (fired.Contains(shooter.Id) || !IsInRange(shooter, path[i].Id) || IsInRange(shooter, path[i - 1].Id))
+					continue;
+				fired.Add(shooter.Id);
+				shots.Add(new(shooter, path[i]));
+				damage += shooter.Damage;
+			}
+			if (damage >= mover.Hp)
+			{
+				path.RemoveRange(i + 1, path.Count - i - 1);
+				break;
+			}
+		}
+		return new(path, shots, Math.Min(mover.Hp, damage));
+	}
+
+	private Unit ResolveMovement(Unit mover, Movement move)
+	{
+		LastMovementShots = move.Shots;
+		foreach (var (shooter, target) in move.Shots)
+			_units[shooter.Id] = shooter with { ActionsRemaining = 0, ShotTarget = target };
+
+		var result = ApplyDamage(mover, move.IncomingDamage) with
+		{
+			Tile = move.Path[^1],
+			ActionsRemaining = mover.ActionsRemaining - (move.Path.Count - 1)
+		};
+		if (result.IsAlive)
+			CaptureCity(result.Tile, result.IsFriendly);
+		return result;
 	}
 
 	private Dictionary<int, (int Cost, int Previous)> FindMovementRoutes()
@@ -350,7 +399,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		DeselectFriendly();
 		foreach (var enemy in EnemyUnits.Where(unit => unit.IsAlive).ToArray())
 		{
-			_units[enemy.Id] = enemy with { ActionsRemaining = GetUnitActionsPerTurn(enemy.Kind) };
+			_units[enemy.Id] = enemy with { ActionsRemaining = GetUnitActionsPerTurn(enemy.Kind), ShotTarget = null };
 			_enemyTurns.Enqueue(enemy.Id);
 		}
 		_phase = _enemyTurns.Count > 0 ? Phase.EnemyMoving : Phase.EnemyRecovering;
@@ -387,17 +436,16 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			&& (routes[destination].Cost > enemy.ActionsRemaining || !CanMoveInto(destination)))
 			destination = routes[destination].Previous;
 
-		var (cost, previous) = routes[destination];
-		enemy = enemy with { Tile = board[destination], ActionsRemaining = enemy.ActionsRemaining - cost };
+		var move = PlanMovement(enemy, destination, routes);
+		enemy = ResolveMovement(enemy, move);
 		_units[enemy.Id] = enemy;
-		CaptureCity(enemy.Tile, false);
-		if (enemy.ActionsRemaining > 0 && IsInRange(enemy, unitTarget.Tile.Id))
+		if (enemy.IsAlive && enemy.ActionsRemaining > 0 && IsInRange(enemy, unitTarget.Tile.Id))
 			_enemyShotTarget = unitTarget.Tile;
 
-		if (cost == 0)
+		if (move.Path.Count == 1)
 			return false;
 
-		arrivalFrom = board[previous];
+		arrivalFrom = move.Path[^2];
 		return true;
 	}
 
@@ -480,6 +528,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		public int ActionsRemaining { get; init; } = GetUnitActionsPerTurn(Kind);
 		public Tile ShotTarget { get; init; }
 		public bool IsAlive => Hp > 0;
+		public bool CanOverwatch => IsAlive && ActionsRemaining > 0 && ShotTarget is null;
 		public int Damage => Kind is UnitKind.Militia or UnitKind.LineInfantry ? 2 : 3;
 		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank or UnitKind.LineInfantry => 2, _ => 1 };
 	}

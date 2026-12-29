@@ -22,7 +22,8 @@ public partial class UnitBadge : Control
 		[new(0, 8), new(20, -4), new(40, 8), new(40, 34), new(34, 40), new(6, 40), new(0, 34)];
 
 	internal readonly record struct State(Firefight.UnitKind? Kind, bool Friendly, int Hp,
-		int? Actions, bool Fired, bool Ready, bool Selected, bool Shield = false);
+		int? Actions, bool Fired, bool Ready, bool Selected, bool Shield = false,
+		bool Overwatch = false, bool Threat = false);
 
 	internal State Display { get; private set; }
 
@@ -45,6 +46,8 @@ public partial class UnitBadge : Control
 		outline[^1] = frame[0];
 		if (Display.Selected)
 			DrawPolyline(outline, Colors.White, 7, true);
+		if (Display.Threat)
+			DrawPolyline(outline, new Color("ff7043"), 9, true);
 		DrawPolyline(outline, Ink, 3, true);
 
 		var icon = Display.Kind switch
@@ -65,6 +68,14 @@ public partial class UnitBadge : Control
 		else
 			DrawTextureRect(icon, new Rect2(4, 4, 32, 32), false, subdued ? Colors.LightGray : Colors.White);
 
+		if (Display.Overwatch)
+		{
+			var eye = new Vector2(38, 4);
+			DrawCircle(eye, 10, Ink);
+			DrawColoredPolygon([new(30, 4), new(34, 0), new(42, 0), new(46, 4), new(42, 8), new(34, 8)],
+				Display.Threat ? new Color("ff7043") : Ivory);
+			DrawCircle(eye, 3, Ink);
+		}
 		DrawRect(new Rect2(0, 43, 40, 7), Ink);
 		int maxHp = Display.Kind is { } unitKind ? Firefight.GetUnitMaxHp(unitKind) : Firefight.BaseMaxHp;
 		DrawRect(new Rect2(2, 45, 36f * Display.Hp / maxHp, 3), new Color("93e1ac"));

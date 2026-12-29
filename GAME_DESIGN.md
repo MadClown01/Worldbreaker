@@ -17,6 +17,9 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 - Press Space to wait with the selected unit. Press Enter to select the next unit or end the turn when End Turn is shown.
 - The player can fire at opposing units and bases up to one tile away with Assault Infantry, two with Line Infantry and the Harrow, and three with the Field Gun. Line Infantry and Militia deal 2 damage per shot. Other units deal 3 damage. Hovering over a reachable tile previews its movement path. Hovering over a valid target previews the damage.
 - Units can move through tiles occupied by other units, with one unit per destination tile. Oceans, mountains and both bases block movement.
+- On both sides, a unit ending its turn with an unused shot and at least 1 AP automatically fires once at normal damage when an enemy crosses from outside to inside its range. Wait preserves overwatch. Starting defenders are ready. New reinforcements are not.
+- All defenders triggered on the same step fire together. During enemy movement, the turn indicator shows Overwatch and the volley finishes before a surviving enemy can shoot. Shooting alone never triggers overwatch. A destroyed unit stops immediately and cannot capture a city or attack.
+- An eye on a badge means the unit can cover enemy movement. Hovering over a destination highlights the defenders that will fire and shows the HP loss. A lethal preview ends at the fatal step.
 - Players can see whose turn it is and whether their infantry has used its shot. Militia fire at range 1. Enemy squads pursue the closest reachable friendly unit by distance to a firing position, breaking ties by lower HP and then tile number. They spend up to 2 AP moving and fire once if they have AP left and their target is in range. If no unit is reachable, they can fire at an adjacent friendly base.
 - Orbital Bombardment targets one tile per player turn and deals 7 damage to units and bases on that tile. Players can see whether the ability is ready, targeting, or used.
 - A 20 HP Shield Generator beside the enemy base blocks movement on its tile and bombardment within two tiles, including its own. Targeting highlights protected tiles in cyan. Clicking one preserves the strike. Destroying the generator with ground fire removes protection immediately.
@@ -51,7 +54,6 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 ### Ground combat
 
 - The initial roster includes infantry, tanks and artillery. Only one unit can occupy a hex.
-- A unit can move and attack in the same turn. Overwatch automatically fires when an enemy moves into range.
 - Units have hit points. Losing hit points does not reduce damage output.
 - Damage is randomised. Before attacking, players see a probability and damage range, for example “80% chance to deal 4–8 damage”. Rolls can fall outside that range.
 - Early battles have no fog of war or terrain effects. Terrain should play an important role in later combat.

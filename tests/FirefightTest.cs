@@ -8,6 +8,80 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class FirefightTest
 {
+	[TestCase(false)]
+	[TestCase(true)]
+	public void CrossingFireMatchesPreviewAndStopsOnlyLethalMoves(bool lethal)
+	{
+		var start = new Tile { Id = 0, NeighborIds = { 2 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 2 } };
+		var crossing = new Tile { Id = 2, NeighborIds = { 0, 1, 3 } };
+		var city = new Tile { Id = 3, NeighborIds = { 2 }, Terrain = TerrainType.City };
+		var fight = CreateFight(start, enemy, crossing, city);
+		if (lethal)
+			fight.TryBombard(start.Id);
+		fight.ClickTile(start.Id);
+
+		var preview = fight.PreviewMovement(city.Id);
+		AssertInt(preview.IncomingDamage).IsEqual(3);
+		AssertInt(preview.Shots.Single().Shooter.Id).IsEqual(fight.Enemy.Id);
+		AssertInt(preview.Shots.Single().Target.Id).IsEqual(crossing.Id);
+		AssertBool(fight.Enemy.CanOverwatch).IsTrue();
+		AssertBool(fight.ClickTile(city.Id)).IsTrue();
+		AssertInt(fight.Friendly.Hp).IsEqual(lethal ? 0 : 7);
+		AssertInt(fight.Friendly.Tile.Id).IsEqual(lethal ? crossing.Id : city.Id);
+		AssertBool(fight.ControlsCity(city.Id)).IsEqual(!lethal);
+		AssertBool(fight.Enemy.CanOverwatch).IsFalse();
+		AssertBool(fight.FriendlySelected).IsFalse();
+	}
+
+	[TestCase]
+	public void OnlyFirstMoverDrawsFireAndCanStillAttack()
+	{
+		var start = new Tile { Id = 0, NeighborIds = { 2 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 2, 4 } };
+		var first = new Tile { Id = 2, NeighborIds = { 0, 1 } };
+		var reserve = new Tile { Id = 3, NeighborIds = { 4 } };
+		var second = new Tile { Id = 4, NeighborIds = { 3, 1 } };
+		var fight = CreateFight(start, enemy, first, reserve, second);
+		var tank = fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, reserve);
+		fight.ClickTile(start.Id);
+		fight.ClickTile(first.Id);
+		AssertInt(fight.Friendly.Hp).IsEqual(7);
+		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
+		AssertBool(fight.Friendly.CanOverwatch).IsFalse();
+		fight.ClickTile(reserve.Id);
+		AssertInt(fight.PreviewMovement(second.Id).IncomingDamage).IsEqual(0);
+		fight.ClickTile(second.Id);
+		AssertInt(fight.GetUnit(tank.Id).Hp).IsEqual(20);
+	}
+
+	[TestCase(false)]
+	[TestCase(true)]
+	public void WaitingDefendersFireTogetherBeforeEnemyAttack(bool lethal)
+	{
+		var start = new Tile { Id = 0, NeighborIds = { 2 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 2 } };
+		var crossing = new Tile { Id = 2, NeighborIds = { 0, 1, 3 } };
+		var reserve = new Tile { Id = 3, NeighborIds = { 2 } };
+		var fight = CreateFight(start, enemy, crossing, reserve);
+		fight.AddFriendlyUnit(Firefight.UnitKind.Infantry, reserve);
+		if (lethal)
+			fight.TryBombard(enemy.Id);
+		fight.ClickTile(start.Id);
+		fight.WaitSelectedUnit();
+		fight.TryEndPlayerTurn();
+		AssertBool(fight.MoveEnemy(out _)).IsTrue();
+		AssertInt(fight.LastMovementShots.Count).IsEqual(2);
+		AssertInt(fight.Enemy.Hp).IsEqual(lethal ? 0 : 4);
+		AssertInt(fight.Friendly.Hp).IsEqual(10);
+		AssertBool(fight.ResolveEnemyAttack()).IsEqual(!lethal);
+		AssertInt(fight.Friendly.Hp).IsEqual(lethal ? 10 : 7);
+		AssertBool(fight.Friendly.CanOverwatch).IsFalse();
+		fight.FinishEnemyTurn();
+		AssertBool(fight.Friendly.CanOverwatch).IsTrue();
+		AssertBool(fight.Enemy.CanOverwatch).IsFalse();
+	}
+
 	[TestCase(true, 20)]
 	[TestCase(false, 15)]
 	public void OnlyMovementDestinationsEarnCityIncome(bool stopAtFirstCity, int income)
@@ -268,6 +342,7 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(enemy.Id)).IsTrue();
 
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(destination.Id);
+		AssertInt(fight.Friendly.Hp).IsEqual(10);
 		AssertInt(fight.Enemy.Hp).IsEqual(7);
 		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(0);
 		AssertBool(fight.ClickTile(friendly.Id)).IsFalse();

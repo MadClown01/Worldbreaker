@@ -34,7 +34,7 @@
 - [ ] Verify that players can recognise infantry and distinguish factions at gameplay zoom.
 - [ ] Add tanks and artillery alongside infantry on a fully visible battlefield.
 - [x] Allow movement and an attack in the same turn while enforcing one unit per hex.
-- [ ] Trigger automatic overwatch fire when an enemy moves into range.
+- [x] Trigger automatic overwatch fire when an enemy moves into range.
 - [ ] Verify that wounded units retain their full damage potential.
 - [ ] Show the damage range and its probability before the player commits to an attack.
 - [ ] Resolve attacks using the same damage distribution as the preview and show the actual damage dealt.

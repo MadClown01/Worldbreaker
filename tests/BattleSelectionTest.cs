@@ -141,6 +141,7 @@ public class BattleSelectionTest
 		hud.GetNode<Button>("WaitButton").EmitSignal(BaseButton.SignalName.Pressed);
 		AssertBool(infantry.Display.Selected).IsFalse();
 		AssertBool(infantry.Display.Ready).IsTrue();
+		AssertBool(infantry.Display.Overwatch).IsTrue();
 		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn);
 		AssertBool(badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Selected) != infantry).IsTrue();
 
@@ -168,6 +169,7 @@ public class BattleSelectionTest
 		AssertString(requisition.Text).IsEqual("Requisition: 0 (+10/turn)");
 		AssertInt(badges.GetChildCount()).IsEqual(8);
 		var recruit = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Actions == 0);
+		AssertBool(recruit.Display.Overwatch).IsFalse();
 		AssertBool(recruit.Display.Kind == kind).IsTrue();
 		AssertBool(recruit.LineInfantry is not null && recruit.LineInfantry != recruit.Infantry).IsTrue();
 		var squads = scene.FindChildren("InfantrySquad", "Node3D", owned: false);
