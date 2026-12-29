@@ -18,12 +18,13 @@ The central image is the beauty of the weapon and the ugliness of what it does. 
 
 - **Faction symmetry.** Invaders and rebels share the same military designs, materials and movement. Distinguish them through markings and colour. Convey the imbalance of power through the scale of orbital weapons against the world below.
 - **Overhead view.** The battle camera looks down onto the globe. Judge ground models from above at gameplay zoom first. Players should be able to identify the unit, its facing and its faction from the silhouette and upper surfaces.
+- **Tile coverage.** Fill every hexagon and pentagon to the same [face scale](Tile.cs), currently 96.5% of the distance from the centre to each corner. Keep terrain relief inside that outline. At gameplay zoom, check that gaps stay even across terrain transitions and around both poles.
 - **Tanks and artillery.** Mix low, sleek armour with tall siege machines.
 - **Tone.** Aim for 80% serious military design and 20% absurdity.
 
 ### Ice caps
 
-Keep [polar ice](scripts/IceMesh.cs) visibly traversable from above. Join the matte white snowfields across tiles, leaving flat centres for units and confining shallow cyan ridges and fine fissures to the edges.
+Keep [polar ice](scripts/IceMesh.cs) visibly traversable from above. Sweep [fine snow streaks](resources/ice.tres) across blue-grey ice and keep the centres flat for units. Reserve ivory for the raised lips of occasional fractures.
 
 ### Mountains
 

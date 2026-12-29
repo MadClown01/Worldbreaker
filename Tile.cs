@@ -12,7 +12,7 @@ namespace Worldbreaker.UI
 		public TileModel Data { get; private set; }
 		public Color BaseColor { get; private set; }
 
-		private const float FaceScale = 0.965f;
+		internal const float FaceScale = 0.965f;
 		private StandardMaterial3D _material;
 		private MeshInstance3D _cityCenter;
 		private MeshInstance3D _cityPaving;
@@ -33,7 +33,6 @@ namespace Worldbreaker.UI
 			_material = new StandardMaterial3D
 			{
 				AlbedoColor = BaseColor,
-				VertexColorUseAsAlbedo = data.Terrain == TerrainType.Ice,
 				Roughness = data.Terrain == TerrainType.Ocean ? 0.23f : 0.9f
 			};
 			BuildMesh();
@@ -96,7 +95,7 @@ namespace Worldbreaker.UI
 		{
 			_material.AlbedoColor = color;
 			if (Data.Terrain == TerrainType.Ice)
-				_material.VertexColorUseAsAlbedo = color == BaseColor;
+				GetNode<MeshInstance3D>("MeshInstance3D").MaterialOverride = color == BaseColor ? null : _material;
 			// The textured plaza covers the tile's movement and targeting highlights.
 			if (_cityPaving != null)
 				_cityPaving.MaterialOverride = color == BaseColor ? null : _material;
@@ -104,8 +103,9 @@ namespace Worldbreaker.UI
 
 		private void BuildMesh()
 		{
-			var mesh = Data.Terrain == TerrainType.Ice ? IceMesh.Build(Data) : BuildFlatFace();
-			mesh.SurfaceSetMaterial(0, _material);
+			bool ice = Data.Terrain == TerrainType.Ice;
+			var mesh = ice ? IceMesh.Build(Data, FaceScale) : BuildFlatFace();
+			mesh.SurfaceSetMaterial(0, ice ? GD.Load<StandardMaterial3D>("res://resources/ice.tres") : _material);
 			GetNode<MeshInstance3D>("MeshInstance3D").Mesh = mesh;
 		}
 

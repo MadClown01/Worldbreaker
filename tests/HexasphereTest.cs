@@ -12,30 +12,49 @@ public class HexasphereTest
 {
 	[TestCase(true)]
 	[TestCase(false)]
-	public void IceHasFlatSnowfieldsAndLowRidgesReachingSharedCorners(bool pentagon)
+	public void IceHasFlatSnowfieldsAndLowRidgesInsideTheTileOutline(bool pentagon)
 	{
+		const float faceScale = UI.Tile.FaceScale;
 		var tile = Hexasphere.Create(3, 6f).First(tile => tile.IsPentagon == pentagon);
-		using var mesh = UI.IceMesh.Build(tile);
+		using var mesh = UI.IceMesh.Build(tile, faceScale);
 		using var arrays = mesh.SurfaceGetArrays(0);
-		var faces = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+		var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+		var colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+		var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
 		AssertInt(mesh.GetSurfaceCount()).IsEqual(1);
-		AssertBool(faces.Length <= 3 * 32).IsTrue();
-		AssertBool(tile.Vertices.All(corner => faces.Contains(corner))).IsTrue();
+		AssertInt(indices.Length / 3).IsEqual(pentagon ? 1000 : 1200);
+		AssertInt(arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array().Length).IsEqual(vertices.Length);
+		AssertBool(colors.Max(color => color.Luminance) < 0.6f).IsTrue();
+		AssertBool(colors.Average(color => color.Luminance) < 0.4f).IsTrue();
 		var up = tile.SurfaceNormal;
-		var offsets = faces.Select(point => point - tile.Center).ToArray();
+		var corners = tile.Vertices.Select(corner => tile.Center.Lerp(corner, faceScale)).ToArray();
+		for (int i = 0; i < corners.Length; i++)
+		{
+			var start = corners[i];
+			var edge = corners[(i + 1) % corners.Length] - start;
+			AssertBool(vertices.Contains(start)).IsTrue();
+			AssertBool(vertices.All(point => edge.Cross(point - start).Dot(up) <= 0.00001f)).IsTrue();
+		}
+		var offsets = vertices.Select(point => point - tile.Center).ToArray();
 		float peak = offsets.Max(offset => offset.Dot(up));
 		AssertBool(peak > 0f && peak < 0.07f).IsTrue();
 		float radius = tile.Vertices.Min(point => (point - tile.Center).Slide(up).Length());
-		int flatFaces = 0;
-		for (int i = 0; i < faces.Length; i += 3)
+		var centre = offsets.Where(offset => offset.Slide(up).Length() <= radius * 0.48f).ToArray();
+		AssertBool(centre.Length > 1 && centre.All(offset => Mathf.Abs(offset.Dot(up)) < 0.0001f)).IsTrue();
+		for (int i = 0; i < indices.Length; i += 3)
 		{
-			var normal = (faces[i + 2] - faces[i]).Cross(faces[i + 1] - faces[i]);
+			var a = vertices[indices[i]];
+			var normal = (vertices[indices[i + 2]] - a).Cross(vertices[indices[i + 1]] - a);
 			AssertBool(normal.Dot(up) > 0f).IsTrue();
-			if (faces[i] == tile.Center && normal.Normalized().Dot(up) > 0.999f
-				&& offsets[i + 1].Length() > radius * 0.5f && offsets[i + 2].Length() > radius * 0.5f)
-				flatFaces++;
 		}
-		AssertInt(flatFaces).IsEqual(tile.Vertices.Count);
+	}
+
+	[TestCase]
+	public void IceUsesMipmappedSnowOverVertexColors()
+	{
+		var material = GD.Load<StandardMaterial3D>("res://resources/ice.tres");
+		AssertBool(material.VertexColorUseAsAlbedo).IsTrue();
+		AssertBool(material.AlbedoTexture is NoiseTexture2D { GenerateMipmaps: true, Noise: FastNoiseLite }).IsTrue();
 	}
 
 	[TestCase(true)]
