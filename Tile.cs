@@ -14,11 +14,15 @@ namespace Worldbreaker.UI
 
 		internal const float FaceScale = 0.965f;
 		private StandardMaterial3D _material;
+		private ShaderMaterial _pasture;
+		private MeshInstance3D _forestCenter;
+		private int _forestShadowCount;
+		private StandardMaterial3D _needles;
 		private MeshInstance3D _cityCenter;
 		private MeshInstance3D _cityPaving;
 		private StandardMaterial3D _cityOutline;
 
-		public void Setup(TileModel data)
+		public void Setup(TileModel data, Vector3 sunlight = default)
 		{
 			Data = data;
 			float variation = (data.Id * 7 % 13) / 12f;
@@ -28,22 +32,47 @@ namespace Worldbreaker.UI
 				TerrainType.Ice => Colors.White,
 				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
 				TerrainType.Mountain => new Color("47433e"),
-				_ => new Color(0.22f, 0.36f, 0.12f).Lerp(new Color(0.31f, 0.46f, 0.18f), variation)
-			};
-			_material = new StandardMaterial3D
-			{
-				AlbedoColor = BaseColor,
-				Roughness = data.Terrain == TerrainType.Ocean ? 0.23f : 0.9f
+				_ => new Color("60672a").Lerp(new Color("817c34"), variation)
 			};
 			BuildMesh();
 			BuildCollision(data.SurfaceNormal);
 
-			if (data.Terrain == TerrainType.Grass)
+			if (data.HasPineForest)
 			{
+				var forest = PineForestMesh.Build(data, FaceScale, sunlight);
+				_pasture.SetShaderParameter("shadow_axis", forest.Axis);
+				_pasture.SetShaderParameter("shadows", forest.Shadows);
+				_forestShadowCount = forest.Shadows.Length;
+				_pasture.SetShaderParameter("shadow_count", _forestShadowCount);
+				_needles = new StandardMaterial3D
+				{
+					VertexColorUseAsAlbedo = true,
+					SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
+					Roughness = 1f
+				};
+				AddChild(new MeshInstance3D
+				{
+					Name = "Pines",
+					Mesh = forest.Edge,
+					MaterialOverride = _needles
+				});
+				_forestCenter = new MeshInstance3D
+				{
+					Name = "PineCenter",
+					Mesh = forest.Centre,
+					MaterialOverride = _needles
+				};
+				AddChild(_forestCenter);
+			}
+			else if (data.Terrain == TerrainType.Grass)
+			{
+				var grass = GrassMesh.Build(Data, FaceScale, out var shadows);
+				_pasture.SetShaderParameter("shadows", shadows);
+				_pasture.SetShaderParameter("shadow_count", shadows.Length);
 				AddChild(new MeshInstance3D
 				{
 					Name = "Grass",
-					Mesh = GrassMesh.Build(Data, FaceScale),
+					Mesh = grass,
 					MaterialOverride = new StandardMaterial3D
 					{
 						VertexColorUseAsAlbedo = true,
@@ -87,12 +116,26 @@ namespace Worldbreaker.UI
 
 		public void SetOccupied(bool occupied)
 		{
+			if (_forestCenter != null)
+			{
+				_forestCenter.Visible = !occupied;
+				int count = occupied ? Data.Vertices.Count * PineForestMesh.EdgeTreesPerSide : _forestShadowCount;
+				_pasture.SetShaderParameter("shadow_count", count);
+			}
 			if (_cityCenter != null)
 				_cityCenter.Visible = !occupied;
 		}
 
 		public void SetColor(Color color)
 		{
+			if (_pasture != null)
+			{
+				_pasture.SetShaderParameter("tint", color);
+				_pasture.SetShaderParameter("highlighted", color != BaseColor);
+				if (_needles != null)
+					_needles.AlbedoColor = color == BaseColor ? Colors.White : color.Lightened(0.35f);
+				return;
+			}
 			_material.AlbedoColor = color;
 			if (Data.Terrain == TerrainType.Ice)
 				GetNode<MeshInstance3D>("MeshInstance3D").MaterialOverride = color == BaseColor ? null : _material;
@@ -105,7 +148,21 @@ namespace Worldbreaker.UI
 		{
 			bool ice = Data.Terrain == TerrainType.Ice;
 			var mesh = ice ? IceMesh.Build(Data, FaceScale) : BuildFlatFace();
-			mesh.SurfaceSetMaterial(0, ice ? GD.Load<StandardMaterial3D>("res://resources/ice.tres") : _material);
+			if (Data.Terrain == TerrainType.Grass)
+			{
+				_pasture = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/pasture.gdshader") };
+				SetColor(BaseColor);
+				mesh.SurfaceSetMaterial(0, _pasture);
+			}
+			else
+			{
+				_material = new StandardMaterial3D
+				{
+					AlbedoColor = BaseColor,
+					Roughness = Data.Terrain == TerrainType.Ocean ? 0.23f : 0.9f
+				};
+				mesh.SurfaceSetMaterial(0, ice ? GD.Load<StandardMaterial3D>("res://resources/ice.tres") : _material);
+			}
 			GetNode<MeshInstance3D>("MeshInstance3D").Mesh = mesh;
 		}
 

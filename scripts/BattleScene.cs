@@ -113,11 +113,12 @@ public partial class BattleScene : Node3D
 		AddPlanetCore();
 		AddOrbitingShips();
 
+		var sunlight = -GetNode<DirectionalLight3D>("DirectionalLight3D").Basis.Z;
 		foreach (var tile in tiles)
 		{
 			var view = tile == friendlyTile ? GetNode<TileView>("Area3D")
 				: AddTileView(tile == enemyTile ? "EnemyTile" : $"Tile_{tile.Id}");
-			view.Setup(tile);
+			view.Setup(tile, sunlight);
 			_tileViews.Add(tile.Id, view);
 		}
 		AddUnitPresenter(_firefight.Friendly);

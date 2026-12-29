@@ -10,6 +10,28 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class HexasphereTest
 {
+	[TestCase]
+	public void PastureFitsEveryTileAndStaysWithinTriangleBudget()
+	{
+		const float scale = UI.Tile.FaceScale;
+		foreach (var tile in Hexasphere.Create(3, 6f))
+		{
+			using var mesh = UI.GrassMesh.Build(tile, scale, out var shadows);
+			var faces = mesh.GetFaces();
+			int sides = tile.Vertices.Count;
+			AssertBool(faces.Length > 0 && faces.Length / 3 + sides <= 1500).IsTrue();
+			AssertInt(shadows.Length).IsEqual(14);
+			AssertBool(shadows.All(shadow => shadow.W > 0f)).IsTrue();
+			var corners = tile.Vertices.Select(corner => tile.Center.Lerp(corner, scale)).ToArray();
+			for (int i = 0; i < sides; i++)
+			{
+				var start = corners[i];
+				var edge = corners[(i + 1) % sides] - start;
+				AssertBool(faces.All(point => edge.Cross(point - start).Dot(tile.SurfaceNormal) <= 0.00001f)).IsTrue();
+			}
+		}
+	}
+
 	[TestCase(true)]
 	[TestCase(false)]
 	public void IceStaysBelowTheWalkingPlaneAndInsideTheTileOutline(bool pentagon)
@@ -174,6 +196,9 @@ public class HexasphereTest
 		var startingView = (pentagon.SurfaceNormal + friendly.SurfaceNormal + enemy.SurfaceNormal).Normalized();
 		PlanetTerrain.Assign(tiles, startingView, pentagon, friendly, enemy);
 
+		var forests = tiles.Where(tile => tile.HasPineForest).ToArray();
+		AssertInt(forests.Length).IsEqual(4);
+		AssertBool(forests.All(tile => tile.Terrain == TerrainType.Grass && tile.IsPassable)).IsTrue();
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.Ocean)).IsEqual(46);
 		foreach (int id in new[] { 58, 60, 85 })
 			AssertBool(tiles[id].Terrain == TerrainType.Ocean).IsTrue();
@@ -196,6 +221,98 @@ public class HexasphereTest
 		{
 			AssertBool(tile.IsPassable).IsTrue();
 			AssertBool(tile.NeighborIds.All(id => tiles[id].IsPassable)).IsTrue();
+		}
+	}
+
+	[TestCase]
+	public void PinesReplaceOnlyTheGrassDecorations()
+	{
+		var data = Hexasphere.Create(3, 6f)[39];
+		var scene = GD.Load<PackedScene>("res://prefabs/tile.tscn");
+		var grass = scene.Instantiate<UI.Tile>();
+		var forest = scene.Instantiate<UI.Tile>();
+		try
+		{
+			grass.Setup(data);
+			data.HasPineForest = true;
+			forest.Setup(data);
+			AssertBool(forest.BaseColor == grass.BaseColor).IsTrue();
+			AssertBool(grass.HasNode("Grass") && !forest.HasNode("Grass")).IsTrue();
+			var pasture = (ShaderMaterial)grass.GetNode<MeshInstance3D>("MeshInstance3D").GetActiveMaterial(0);
+			var floor = (ShaderMaterial)forest.GetNode<MeshInstance3D>("MeshInstance3D").GetActiveMaterial(0);
+			AssertBool(floor.Shader == pasture.Shader).IsTrue();
+			AssertInt(pasture.GetShaderParameter("shadow_count").AsInt32()).IsEqual(14);
+			AssertInt(floor.GetShaderParameter("shadow_count").AsInt32()).IsEqual(84);
+			forest.SetColor(Colors.Blue);
+			AssertBool(floor.GetShaderParameter("highlighted").AsBool()).IsTrue();
+			forest.SetColor(forest.BaseColor);
+			AssertBool(floor.GetShaderParameter("highlighted").AsBool()).IsFalse();
+		}
+		finally
+		{
+			grass.Free();
+			forest.Free();
+		}
+	}
+
+	[TestCase]
+	public void PineShadowsFollowSunlightAndShortenUnderHighSun()
+	{
+		var data = Hexasphere.Create(3, 6f)[39];
+		var up = data.SurfaceNormal;
+		var across = up.Cross(Vector3.Up).Normalized();
+		var low = UI.PineForestMesh.Build(data, UI.Tile.FaceScale, (across - up).Normalized());
+		var high = UI.PineForestMesh.Build(data, UI.Tile.FaceScale, -up);
+		using var lowEdge = low.Edge;
+		using var lowCentre = low.Centre;
+		using var highEdge = high.Edge;
+		using var highCentre = high.Centre;
+		AssertBool(low.Axis.IsEqualApprox(across)).IsTrue();
+		AssertBool(low.Shadows.All(tree => tree.Z > 0.2f && tree.Z < 0.7f && tree.W > 0)).IsTrue();
+		AssertBool(high.Shadows.All(tree => Mathf.IsZeroApprox(tree.Z))).IsTrue();
+		AssertBool(lowEdge.GetFaces().SequenceEqual(highEdge.GetFaces())).IsTrue();
+	}
+
+	[TestCase(3)]
+	[TestCase(39)]
+	[TestCase(61)]
+	[TestCase(87)]
+	public void DensePinesFitTheTileAndClearForUnits(int id)
+	{
+		var data = Hexasphere.Create(3, 6f)[id];
+		data.HasPineForest = true;
+		var tile = GD.Load<PackedScene>("res://prefabs/tile.tscn").Instantiate<UI.Tile>();
+		try
+		{
+			tile.Setup(data);
+			var centre = tile.GetNode<MeshInstance3D>("PineCenter");
+			var edgeTrees = tile.GetNode<MeshInstance3D>("Pines");
+			var faces = centre.Mesh.GetFaces().Concat(edgeTrees.Mesh.GetFaces()).ToArray();
+			int sides = data.Vertices.Count;
+			AssertBool(faces.Length / 3 + sides <= 5000).IsTrue();
+			var needles = (StandardMaterial3D)edgeTrees.MaterialOverride;
+			AssertBool(needles.SpecularMode == BaseMaterial3D.SpecularModeEnum.Disabled).IsTrue();
+			var floor = (ShaderMaterial)tile.GetNode<MeshInstance3D>("MeshInstance3D").GetActiveMaterial(0);
+			int fullCount = floor.GetShaderParameter("shadow_count").AsInt32();
+			AssertInt(fullCount).IsEqual(sides * 14);
+			var corners = data.Vertices.Select(corner => data.Center.Lerp(corner, UI.Tile.FaceScale)).ToArray();
+			for (int i = 0; i < sides; i++)
+			{
+				var start = corners[i];
+				var edge = corners[(i + 1) % sides] - start;
+				AssertBool(faces.All(point => edge.Cross(point - start).Dot(data.SurfaceNormal) <= 0.00001f)).IsTrue();
+			}
+			tile.SetOccupied(true);
+			AssertBool(centre.Visible).IsFalse();
+			AssertInt(floor.GetShaderParameter("shadow_count").AsInt32()).IsEqual(sides * 6);
+			AssertBool(edgeTrees.Visible).IsTrue();
+			tile.SetOccupied(false);
+			AssertBool(centre.Visible).IsTrue();
+			AssertInt(floor.GetShaderParameter("shadow_count").AsInt32()).IsEqual(fullCount);
+		}
+		finally
+		{
+			tile.Free();
 		}
 	}
 

@@ -5,49 +5,76 @@ namespace Worldbreaker.UI;
 
 internal static class GrassMesh
 {
-	public static ArrayMesh Build(TileModel tile, float faceScale)
-	{
-		var random = new RandomNumberGenerator { Seed = 4127UL + (ulong)tile.Id };
-		var surface = new SurfaceTool();
-		surface.Begin(Mesh.PrimitiveType.Triangles);
-		var normal = tile.SurfaceNormal;
-		var tangent = (Mathf.Abs(normal.Y) > 0.9f ? Vector3.Right : Vector3.Up).Cross(normal).Normalized();
-		var bitangent = normal.Cross(tangent);
-		float inset = faceScale * 0.90f;
-		int sides = tile.Vertices.Count;
+	private const int Clusters = 14;
+	private const int BladesPerTuft = 38;
 
-		for (int tuft = 0; tuft < sides * 5; tuft++)
+	public static ArrayMesh Build(TileModel tile, float faceScale, out Vector4[] shadows)
+	{
+		using var random = new RandomNumberGenerator { Seed = 4127UL + (ulong)tile.Id };
+		using var surface = new SurfaceTool();
+		surface.Begin(Mesh.PrimitiveType.Triangles);
+		shadows = new Vector4[Clusters];
+		int sides = tile.Vertices.Count;
+		float phase = random.RandfRange(0, sides);
+		for (int i = 0; i < Clusters; i++)
 		{
-			int edge = random.RandiRange(0, sides - 1);
-			float u = random.Randf();
-			float v = random.Randf();
-			if (u + v > 1f)
+			// Spread clusters around the perimeter and leave the centre open for units.
+			float perimeter = phase + (i + random.RandfRange(0.1f, 0.9f)) * sides / Clusters;
+			int edge = Mathf.FloorToInt(perimeter) % sides;
+			var a = tile.Vertices[edge] - tile.Center;
+			var b = tile.Vertices[(edge + 1) % sides] - tile.Center;
+			var normal = b.Cross(a).Normalized();
+			var tangent = (b - a).Normalized();
+			var bitangent = normal.Cross(tangent);
+			var along = a.Lerp(b, perimeter - Mathf.Floor(perimeter));
+			var start = tile.Center + along * faceScale * random.RandfRange(0.34f, 0.83f);
+			float size = random.RandfRange(0.7f, 1.15f);
+			float radius = 0.14f * size;
+			shadows[i] = new Vector4(start.X, start.Y, start.Z, 1f / (radius * radius));
+
+			if (i == 0 || i == Clusters / 2)
 			{
-				u = 1f - u;
-				v = 1f - v;
+				AddStone(surface, start, normal, tangent, 0.06f * size);
+				AddStone(surface, start + tangent * 0.075f * size, normal, bitangent, 0.032f * size);
+				continue;
 			}
 
-			// Seed each tuft on the rendered triangle so it follows the curved tile's surface.
-			var start = tile.Center + inset * (u * (tile.Vertices[edge] - tile.Center)
-				+ v * (tile.Vertices[(edge + 1) % sides] - tile.Center));
-			float angle = random.Randf() * Mathf.Tau;
-			for (int blade = 0; blade < 3; blade++)
+			for (int blade = 0; blade < BladesPerTuft; blade++)
 			{
-				float heading = angle + blade * Mathf.Tau / 3f;
+				float heading = random.Randf() * Mathf.Tau;
 				var lean = tangent * Mathf.Cos(heading) + bitangent * Mathf.Sin(heading);
-				AddBlade(surface, start, normal, lean, random);
+				AddBlade(surface, start, normal, lean, size, random);
 			}
 		}
 
 		return surface.Commit();
 	}
 
-	private static void AddBlade(SurfaceTool surface, Vector3 start, Vector3 normal, Vector3 lean,
+	private static void AddStone(SurfaceTool surface, Vector3 start, Vector3 normal, Vector3 tangent, float radius)
+	{
+		var across = normal.Cross(tangent) * 0.76f;
+		var top = start + (normal * 0.72f + tangent * 0.16f) * radius;
+		var baseColor = new Color(0.09f, 0.07f, 0.045f);
+		var capColor = new Color(0.5f, 0.4f, 0.26f);
+		var a = start + tangent * radius;
+		for (int i = 1; i <= 6; i++)
+		{
+			float angle = i * Mathf.Tau / 6;
+			var b = start + (tangent * Mathf.Cos(angle) + across * Mathf.Sin(angle)) * radius;
+			surface.SetNormal((a - top).Cross(b - top).Normalized());
+			AddVertex(surface, top, capColor);
+			AddVertex(surface, b, baseColor);
+			AddVertex(surface, a, baseColor);
+			a = b;
+		}
+	}
+
+	private static void AddBlade(SurfaceTool surface, Vector3 start, Vector3 normal, Vector3 lean, float size,
 		RandomNumberGenerator random)
 	{
-		float height = random.RandfRange(0.065f, 0.14f);
-		var halfWidth = normal.Cross(lean) * random.RandfRange(0.012f, 0.023f);
-		var root = start + lean * random.RandfRange(0.006f, 0.022f);
+		float height = size * random.RandfRange(0.055f, 0.12f);
+		var halfWidth = normal.Cross(lean) * size * random.RandfRange(0.006f, 0.013f);
+		var root = start + lean * size * random.RandfRange(0.003f, 0.025f);
 		var bend = root + normal * (height * 0.65f) + lean * (height * 0.23f);
 		var tip = root + normal * height + lean * (height * random.RandfRange(0.40f, 0.68f));
 		var lowerLeft = root - halfWidth;
@@ -55,9 +82,9 @@ internal static class GrassMesh
 		var upperLeft = bend - halfWidth * 0.55f;
 		var upperRight = bend + halfWidth * 0.55f;
 
-		var rootColor = new Color(0.15f, 0.27f, 0.075f);
-		var tipColor = new Color(0.29f, 0.47f, 0.12f)
-			.Lerp(new Color(0.53f, 0.67f, 0.24f), random.Randf());
+		var rootColor = new Color(0.065f, 0.055f, 0.012f);
+		var tipColor = new Color(0.36f, 0.32f, 0.045f)
+			.Lerp(new Color(0.98f, 0.72f, 0.22f), random.Randf());
 		var middleColor = rootColor.Lerp(tipColor, 0.70f);
 		surface.SetNormal((normal + lean * 0.40f).Normalized());
 

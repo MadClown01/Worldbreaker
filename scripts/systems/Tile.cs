@@ -14,6 +14,7 @@ namespace Worldbreaker.Systems
 		public List<int> NeighborIds { get; set; } = new();
 		public bool IsPentagon { get; set; }
 		public TerrainType Terrain { get; set; }
+		public bool HasPineForest { get; set; }
 		public bool IsPassable => Terrain is TerrainType.Grass or TerrainType.Ice or TerrainType.City;
 	}
 }

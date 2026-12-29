@@ -9,6 +9,7 @@ internal static class PlanetTerrain
 	private const int GeneratedMountainCount = 8;
 	private static readonly int[] FixedMountainIds = [36, 84, 91];
 	private static readonly int[] CityTileIds = [28, 43, 62, 63];
+	private static readonly int[] PineForestIds = [3, 39, 61, 87];
 	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
 
 	public static void Assign(IReadOnlyList<Tile> tiles, Vector3 startingDirection, params Tile[] openingTiles)
@@ -46,6 +47,9 @@ internal static class PlanetTerrain
 			if (id < tiles.Count)
 				tiles[id].Terrain = TerrainType.Mountain;
 		}
+
+		foreach (var tile in tiles)
+			tile.HasPineForest = tile.Terrain == TerrainType.Grass && PineForestIds.Contains(tile.Id);
 	}
 
 	private static float Elevation(Vector3 normal, Vector3 continentCenter) =>

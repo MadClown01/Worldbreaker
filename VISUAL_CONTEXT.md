@@ -22,6 +22,18 @@ The central image is the beauty of the weapon and the ugliness of what it does. 
 - **Tanks and artillery.** Mix low, sleek armour with tall siege machines.
 - **Tone.** Aim for 80% serious military design and 20% absurdity.
 
+### Frontier terrain
+
+Use [The Foundry Basin](concept-art/approved/planet-foundry-basin.png) as the approved landscape reference for the frontier world. Broad grasslands, dark clusters of trees and stepped cliffs frame the river and isolated industrial settlements.
+
+### Grass
+
+Follow [Open Pasture](concept-art/terrain-open-pasture.png) for grass tiles. Layer straw streaks over olive ground, with golden tufts and small stones around an open centre. Keep the face and details within 1,500 triangles per tile.
+
+### Pine forest
+
+On four grass tiles, [pines](scripts/PineForestMesh.cs) replace the tufts and stones. Keep the pasture surface, highlights and movement rules. Follow [Pine Belts](concept-art/terrain-pine-belts.png) with black-green and evergreen crowns, occasional gold tips and small clearings. Cast tapered shadows along the sunlight direction and deepen the shade beneath overlapping crowns. Hide the central trees and their shadows while a unit occupies the tile. Allow 5,000 triangles per forest tile including the ground.
+
 ### Ice caps
 
 Keep [polar ice](scripts/IceMesh.cs) visibly traversable from above. Sweep [fine snow streaks](resources/ice.tres) across blue-grey ice and keep the centres flat for units. Paint fine fractures into the surface with no raised edges.
