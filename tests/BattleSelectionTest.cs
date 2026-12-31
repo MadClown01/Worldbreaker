@@ -14,6 +14,38 @@ namespace Worldbreaker.Tests;
 public class BattleSelectionTest
 {
 	[TestCase]
+	public async Task HoverShowsTileDetailsAndClearsOffMap() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var label = scene.GetNode<Label>("BattleHud/TileIdentifier");
+		var tiles = scene.GetChildren().OfType<TileView>().ToArray();
+		var forest = tiles.First(tile => tile.Data.HasPineForest && tile.Data.IsPentagon);
+		var ocean = tiles.First(tile => tile.Data.Terrain == TerrainType.Ocean && !tile.Data.IsPentagon);
+		await Hover(forest);
+		AssertBool(label.Visible).IsTrue();
+		AssertString(label.Text).IsEqual($"Tile {forest.Data.Id} · Grassland (pine forest)");
+		await Hover(ocean);
+		AssertString(label.Text).IsEqual($"Tile {ocean.Data.Id} · Ocean");
+		await MovePointer(new Vector2(-1, -1));
+		AssertBool(label.Visible).IsFalse();
+
+		async Task Hover(TileView tile)
+		{
+			camera.FocusOn(scene.GlobalPosition, tile.GlobalBasis * tile.Data.SurfaceNormal);
+			await MovePointer(camera.UnprojectPosition(tile.ToGlobal(tile.Data.Center)));
+		}
+
+		async Task MovePointer(Vector2 position)
+		{
+			using var motion = new InputEventMouseMotion { Position = position };
+			camera.GetViewport().PushInput(motion, true);
+			var tree = scene.GetTree();
+			await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+			await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+		}
+	});
+
+	[TestCase]
 	public async Task HoverPreviewsShotAndClearsLossOnInspection() => await WithBattle(async scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");

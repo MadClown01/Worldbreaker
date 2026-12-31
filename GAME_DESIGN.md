@@ -14,7 +14,7 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 
 - Friendly units start on separate tiles adjacent to their base. Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
 - Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
-- Hovering over any tile shows its number. Hexagons and pentagons share one sequence starting at 0, assigned in planet generation order.
+- Hovering over a tile shows its number and terrain, including pine forest where present. Hexagons and pentagons share one sequence starting at 0, assigned in planet generation order.
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.
 - Capitalize the first letter of every word in player-facing unit names. Use the same name for a unit type on both sides. Store the names in [unit_names.tres](resources/unit_names.tres) and use that spelling wherever a unit name appears in the UI.
 - The player starts with Assault Infantry, a Field Gun and a Harrow. Left-click a friendly unit to select it. A boundary shows how far it can move with its remaining action points. Right-click an empty tile inside the boundary to move or a valid target to fire.

@@ -455,13 +455,21 @@ public partial class BattleScene : Node3D
 			_hoveredTileId = hovered?.Data.Id;
 			_tileIdentifier.Visible = hovered is not null;
 			if (hovered is not null)
-				_tileIdentifier.Text = $"Tile {hovered.Data.Id}";
+				_tileIdentifier.Text = DescribeTile(hovered.Data);
 		}
 
 		bool preview = _firefight.CanOrder(_firefight.SelectedUnit)
 			&& !_targetingBombardment && !_bombardmentIncoming && !_camera.IsDragging
 			&& hovered is { InputRayPickable: true } && hovered.Data.Id != _firefight.SelectedUnit?.Tile.Id;
 		UpdateOrderPreview(preview ? hovered : null);
+	}
+
+	private static string DescribeTile(Tile tile)
+	{
+		string terrain = tile.Terrain == TerrainType.Grass ? "Grassland" : tile.Terrain.ToString();
+		if (tile.HasPineForest)
+			terrain += " (pine forest)";
+		return $"Tile {tile.Id} · {terrain}";
 	}
 
 	private void UpdateOrderPreview(TileView hovered)
