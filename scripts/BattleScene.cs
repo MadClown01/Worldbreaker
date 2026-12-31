@@ -52,6 +52,7 @@ public partial class BattleScene : Node3D
 	private readonly ImmediateMesh _movementBoundary = new();
 	private Label3D _damagePreview;
 	private AttackPreview _attackPreview;
+	private readonly StrikeArrow _strikeArrow = new() { Name = "StrikeArrow", Visible = false };
 	private Vector2? _pointerPosition;
 	private Label _tileIdentifier;
 	private int? _hoveredTileId;
@@ -413,6 +414,7 @@ public partial class BattleScene : Node3D
 
 	private void AddOrderPreview()
 	{
+		AddChild(_strikeArrow);
 		AddChild(new MeshInstance3D
 		{
 			Name = "MovementBoundary",
@@ -495,6 +497,8 @@ public partial class BattleScene : Node3D
 		_previewTileId = hovered.Data.Id;
 		if (_firefight.PreviewShot(hovered.Data.Id) is { } attack)
 		{
+			if (_firefight.SelectedUnit is { Kind: Firefight.UnitKind.FieldGun } gun)
+				_strikeArrow.Aim(FieldGunArc(gun, hovered.Data, attack.TargetUnit));
 			var badge = attack.TargetUnit is { } unit ? _units[unit.Id].Badge
 				: _bases[hovered.Data.Id == _firefight.EnemyBase.Tile.Id
 					? Inspection.EnemyBase : Inspection.ShieldGenerator].Badge;
@@ -524,6 +528,7 @@ public partial class BattleScene : Node3D
 	private void ClearOrderPreview()
 	{
 		_previewTileId = null;
+		_strikeArrow.Hide();
 		_attackPreview.Clear();
 		foreach (var badge in _previewShooters)
 			badge.Refresh(badge.Display with { Threat = false });
@@ -626,13 +631,18 @@ public partial class BattleScene : Node3D
 		int tileId = tile.Data.Id;
 		var unit = _firefight.SelectedUnit;
 		if (_targetingBombardment || _bombardmentIncoming || !tile.InputRayPickable
-			|| unit is null || _firefight.FriendlyUnits.Any(friendly => friendly.IsAlive && friendly.Tile.Id == tileId) || !_firefight.ClickTile(tileId, out var arrivalFrom))
+			|| unit is null || _firefight.FriendlyUnits.Any(friendly => friendly.IsAlive && friendly.Tile.Id == tileId))
+			return;
+
+		// Capture the target before a lethal shot removes it from the board.
+		var victim = unit.Kind == Firefight.UnitKind.FieldGun ? _firefight.PreviewShot(tileId)?.TargetUnit : null;
+		if (!_firefight.ClickTile(tileId, out var arrivalFrom))
 			return;
 
 		if (arrivalFrom is not null)
 			ShowMovement(_firefight.GetUnit(unit.Id), arrivalFrom);
 		else
-			ShowShot(unit, tile.Data);
+			ShowShot(unit, tile.Data, victim);
 		if (!_firefight.HasOrders(_firefight.SelectedUnit))
 		{
 			_firefight.DeselectFriendly();
@@ -764,16 +774,29 @@ public partial class BattleScene : Node3D
 		_ => UnitPresenter.RifleHeight
 	};
 
-	private void ShowShot(Firefight.Unit attacker, Tile target, Firefight.Unit mover = null)
+	private static BallisticArc FieldGunArc(Firefight.Unit gun, Tile target, Firefight.Unit victim)
+	{
+		var start = gun.Tile.Center + gun.Tile.SurfaceNormal * ShotHeight(gun);
+		float height = victim is null ? 0.4f : ShotHeight(victim);
+		return new BallisticArc(start, target.Center + target.SurfaceNormal * height);
+	}
+
+	private void ShowShot(Firefight.Unit attacker, Tile target, Firefight.Unit targetUnit = null)
 	{
 		var shooter = _units[attacker.Id];
 		shooter.Face(target.Center - attacker.Tile.Center);
 		_shotAudio.Play();
 
+		if (attacker.Kind == Firefight.UnitKind.FieldGun)
+		{
+			FireShell(FieldGunArc(attacker, target, targetUnit));
+			return;
+		}
+
 		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * ShotHeight(attacker);
 		bool hitBase = target == _firefight.FriendlyBase.Tile || target == _firefight.EnemyBase.Tile
 			|| target == _firefight.ShieldGenerator.Tile;
-		var victim = mover ?? _firefight.FriendlyUnits.FirstOrDefault(unit => unit.Tile == target && unit.IsAlive) ?? _firefight.Enemy;
+		var victim = targetUnit ?? _firefight.FriendlyUnits.FirstOrDefault(unit => unit.Tile == target && unit.IsAlive) ?? _firefight.Enemy;
 		var end = target.Center + target.SurfaceNormal * (hitBase ? 0.4f : ShotHeight(victim));
 		var tracer = new MeshInstance3D
 		{
@@ -794,25 +817,58 @@ public partial class BattleScene : Node3D
 		flash.TweenCallback(Callable.From(tracer.QueueFree));
 	}
 
-	private void BeginBombardment(Tile tile)
+	private void FireShell(BallisticArc arc)
 	{
-		_targetingBombardment = false;
-		_bombardmentIncoming = true;
-		_bombardmentAudio.Play();
-		Refresh();
+		const float trailDuration = 0.12f;
+		const float attenuation = 1.5f;
+		const float groundEnergy = 5f;
+		float duration = Mathf.Clamp(arc.Start.DistanceTo(arc.Target) * 0.12f, 0.45f, 0.85f);
+		CreateShell(out var shell, out var trail, out var light);
+		shell.Name = "FieldGunShell";
+		trail.Name = "FieldGunTrail";
+		light.LightColor = new Color("ffb55d");
+		light.OmniAttenuation = attenuation;
+		AddChild(shell);
+		shell.AddChild(trail);
 
-		var normal = tile.SurfaceNormal;
-		var surface = tile.Center + normal * (tile.Terrain == TerrainType.Mountain ? 0.82f : 0.12f);
-		var orientation = new Basis(new Quaternion(Vector3.Up, normal));
-		var material = new StandardMaterial3D
+		void Advance(float t)
 		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			AlbedoColor = new Color(0.62f, 0.84f, 1f)
-		};
-		var shell = new MeshInstance3D
+			shell.Position = arc.PositionAt(t);
+			var tail = arc.PositionAt(Mathf.Max(0f, t - trailDuration / duration)) - shell.Position;
+			trail.Visible = !tail.IsZeroApprox();
+			if (trail.Visible)
+			{
+				trail.Position = tail / 2f;
+				trail.Basis = new Basis(new Quaternion(Vector3.Up, tail.Normalized()))
+					.ScaledLocal(new Vector3(0.7f, tail.Length(), 0.7f));
+			}
+
+			// Compensate for distance falloff so the moving pool of light survives the apex.
+			float altitude = Mathf.Max(0.8f, shell.Position.Length() - PlanetRadius);
+			light.OmniRange = altitude + 2.2f;
+			light.LightEnergy = groundEnergy * Mathf.Pow(altitude, attenuation);
+		}
+
+		Advance(0f);
+		var flight = CreateTween();
+		flight.TweenMethod(Callable.From<float>(Advance), 0f, 1f, duration);
+		flight.TweenCallback(Callable.From(() =>
+		{
+			trail.Hide();
+			_camera.ShakeImpact(intensity: 0.5f);
+			shell.Scale = Vector3.One * 3f;
+			light.LightEnergy = 18f;
+		}));
+		flight.TweenProperty(light, "light_energy", 0f, 0.16);
+		flight.Parallel().TweenProperty(shell, "scale", Vector3.One * 0.1f, 0.16);
+		flight.TweenCallback(Callable.From(shell.QueueFree));
+	}
+
+	private void CreateShell(out MeshInstance3D shell, out MeshInstance3D trail, out OmniLight3D light)
+	{
+		shell = new MeshInstance3D
 		{
 			Name = "IncomingOrbitalStrike",
-			Position = surface + normal * OrbitalTrailLength,
 			Mesh = new SphereMesh { Radius = OrbitalShellRadius, Height = OrbitalShellRadius * 2f, RadialSegments = 12, Rings = 6 },
 			MaterialOverride = new StandardMaterial3D
 			{
@@ -828,21 +884,19 @@ public partial class BattleScene : Node3D
 			MaterialOverride = OrbitalShellGlow,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 		});
-		shell.AddChild(new OmniLight3D
+		light = new OmniLight3D
 		{
 			Name = "ShellLight",
 			LightColor = new Color(0.58f, 0.79f, 1f),
 			LightEnergy = 10.5f,
 			OmniRange = 9f,
 			OmniAttenuation = 0.8f
-		});
+		};
+		shell.AddChild(light);
 
-		var trail = new MeshInstance3D
+		trail = new MeshInstance3D
 		{
 			Name = "OrbitalTrail",
-			Basis = orientation,
-			Position = surface + normal * (OrbitalTrailLength / 2f),
-			Scale = new Vector3(1f, OrbitalTrailLength, 1f),
 			Mesh = new CylinderMesh
 			{
 				Height = 1f,
@@ -856,6 +910,28 @@ public partial class BattleScene : Node3D
 			MaterialOverride = OrbitalTrailMaterial,
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 		};
+	}
+
+	private void BeginBombardment(Tile tile)
+	{
+		_targetingBombardment = false;
+		_bombardmentIncoming = true;
+		_bombardmentAudio.Play();
+		Refresh();
+
+		var normal = tile.SurfaceNormal;
+		var surface = tile.Center + normal * (tile.Terrain == TerrainType.Mountain ? 0.82f : 0.12f);
+		var orientation = new Basis(new Quaternion(Vector3.Up, normal));
+		var material = new StandardMaterial3D
+		{
+			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			AlbedoColor = new Color(0.62f, 0.84f, 1f)
+		};
+		CreateShell(out var shell, out var trail, out _);
+		shell.Position = surface + normal * OrbitalTrailLength;
+		trail.Basis = orientation;
+		trail.Position = surface + normal * (OrbitalTrailLength / 2f);
+		trail.Scale = new Vector3(1f, OrbitalTrailLength, 1f);
 		var targetRing = new MeshInstance3D
 		{
 			Name = "OrbitalTargetRing",

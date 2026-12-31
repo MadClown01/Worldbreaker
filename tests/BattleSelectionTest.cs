@@ -45,11 +45,14 @@ public class BattleSelectionTest
 		}
 	});
 
-	[TestCase]
-	public async Task HoverPreviewsShotAndClearsLossOnInspection() => await WithBattle(async scene =>
+	[TestCase(false)]
+	[TestCase(true)]
+	public async Task HoverPreviewsShotAndClearsLossOnInspection(bool fieldGun) => await WithBattle(async scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
-		var friendly = scene.GetNode<TileView>("Area3D");
+		var friendly = fieldGun ? (TileView)scene.FindChild("FieldGun", owned: false).GetParent()
+			: scene.GetNode<TileView>("Area3D");
+		var arrow = scene.GetNode<StrikeArrow>("StrikeArrow");
 		var enemy = scene.GetNode<TileView>("EnemyTile");
 		var panel = scene.GetNode<AttackPreview>("BattleHud/AttackPreview");
 		var badge = scene.GetNode<UnitBadge>("BattleHud/UnitBadges/Unit_1");
@@ -63,11 +66,81 @@ public class BattleSelectionTest
 		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 		AssertBool(panel.Visible).IsTrue();
+		AssertBool(arrow.Visible).IsEqual(fieldGun);
 		AssertInt(badge.Display.PredictedLoss).IsEqual(3);
 		AssertInt(badge.Display.Hp).IsEqual(10);
 		await ClickTile(camera, enemy);
 		AssertBool(panel.Visible).IsFalse();
+		AssertBool(arrow.Visible).IsFalse();
 		AssertInt(badge.Display.PredictedLoss).IsEqual(0);
+	});
+
+	[TestCase]
+	public async Task FieldGunArcClearsGlobeAndStaysFixedAcrossViews() => await WithBattle(scene =>
+	{
+		var arrow = scene.GetNode<StrikeArrow>("StrikeArrow");
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var start = new Vector3(-3, 0, 6);
+		var target = new Vector3(3, 0, 6);
+		var arc = new BallisticArc(start, target);
+		arrow.Aim(arc);
+		var vertices = arrow.Mesh.GetFaces();
+		AssertBool(vertices.Any(v => v.IsEqualApprox(target))).IsTrue();
+		AssertBool(vertices.Any(v => Mathf.Abs(v.X) < 0.2f && v.Z > start.Length() + 1f)).IsTrue();
+		AssertBool(vertices.All(v => Mathf.Abs(v.Y) < 0.25f)).IsTrue();
+
+		camera.FocusOn(scene.GlobalPosition, Vector3.Right);
+		arrow.Aim(arc);
+		AssertBool(vertices.SequenceEqual(arrow.Mesh.GetFaces())).IsTrue();
+		return Task.CompletedTask;
+	});
+
+	[TestCase]
+	public async Task FieldGunShellTracksPreviewAndLightsGroundThroughoutFlight() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var gun = (TileView)scene.FindChild("FieldGun", owned: false).GetParent();
+		var enemy = scene.GetNode<TileView>("EnemyTile");
+		gun.Data.NeighborIds.Add(enemy.Data.Id);
+		await ClickTile(camera, gun);
+		camera.FocusOn(scene.GlobalPosition, enemy.GlobalBasis * enemy.Data.SurfaceNormal);
+		await ClickTile(camera, enemy, MouseButton.Right);
+
+		var shell = scene.GetNode<MeshInstance3D>("FieldGunShell");
+		var light = shell.GetNode<OmniLight3D>("ShellLight");
+		var trail = shell.GetNode<MeshInstance3D>("FieldGunTrail");
+		var arc = new BallisticArc(gun.Data.Center + gun.Data.SurfaceNormal * 0.79f,
+			enemy.Data.Center + enemy.Data.SurfaceNormal * UnitPresenter.RifleHeight);
+		// Project onto the axis perpendicular to the lift to recover flight progress.
+		var up = (arc.Start.Normalized() + arc.Target.Normalized()).Normalized();
+		var axis = (arc.Target - arc.Start).Slide(up);
+		var tree = scene.GetTree();
+		bool passedApex = false;
+		bool shookOnImpact = false;
+		var origin = new Vector2(camera.HOffset, camera.VOffset);
+		for (int i = 0; i < 180 && GodotObject.IsInstanceValid(shell); i++)
+		{
+			float t = (shell.Position - arc.Start).Dot(axis) / axis.LengthSquared();
+			bool shaking = !new Vector2(camera.HOffset, camera.VOffset).IsEqualApprox(origin);
+			if (t < 0.999f)
+				AssertBool(shaking).IsFalse();
+			else
+				shookOnImpact |= shaking;
+			AssertBool(shell.Position.DistanceTo(arc.PositionAt(t)) < 0.001f).IsTrue();
+			if (t > 0.1f && t < 0.9f)
+			{
+				AssertBool(trail.Visible && light.GlobalPosition.IsEqualApprox(shell.GlobalPosition)).IsTrue();
+				float altitude = shell.Position.Length() - camera.PlanetRadius;
+				AssertBool(light.OmniRange > altitude + 1f && light.LightEnergy > 0f).IsTrue();
+				passedApex |= t > 0.4f && t < 0.6f;
+			}
+			await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		}
+		AssertBool(passedApex).IsTrue();
+		AssertBool(shookOnImpact).IsTrue();
+		AssertBool(GodotObject.IsInstanceValid(shell)).IsFalse();
+		await tree.ToSignal(tree.CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+		AssertBool(new Vector2(camera.HOffset, camera.VOffset).IsEqualApprox(origin)).IsTrue();
 	});
 
 	[TestCase]
@@ -405,7 +478,12 @@ public class BattleSelectionTest
 		var generator = (Node3D)scene.FindChild("ShieldGenerator", owned: false);
 		var tile = (TileView)generator.GetParent();
 		AssertBool(tile.Data.IsPassable && tile.Data.NeighborIds.Contains(30)).IsTrue();
+		var arrow = scene.GetNode<StrikeArrow>("StrikeArrow");
 		bombardment.ButtonPressed = true;
+		await HoverTarget(scene.GetNode<TileView>("Area3D"));
+		AssertBool(arrow.Visible).IsFalse();
+		await HoverTarget((TileView)building.GetParent());
+		AssertBool(arrow.Visible).IsFalse();
 		await Click(camera, roof);
 		await tree.ToSignal(tree.CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
 		AssertInt(badge.Display.Hp).IsEqual(Firefight.BaseMaxHp);
@@ -415,6 +493,15 @@ public class BattleSelectionTest
 		await ClickTile(camera, tile);
 		AssertString(hud.GetNode<Label>("UnitCard/Details/Title").Text).IsEqual("Shield Generator");
 		AssertBool(badges.GetNode<UnitBadge>("ShieldGeneratorBadge").Display.Selected).IsTrue();
+
+		async Task HoverTarget(TileView target)
+		{
+			camera.FocusOn(scene.GlobalPosition, target.GlobalBasis * target.Data.SurfaceNormal);
+			using var motion = new InputEventMouseMotion { Position = camera.UnprojectPosition(target.ToGlobal(target.Data.Center)) };
+			camera.GetViewport().PushInput(motion, true);
+			await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+			await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+		}
 	});
 
 	private static async Task WithBattle(Func<Node3D, Task> check)

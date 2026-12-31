@@ -7,7 +7,7 @@ The invasion is turn-based, inspired by *Warhammer 40,000: Gladius – Relics of
 ## Order preview principles
 
 - Show only what players need for the immediate decision. Keep detailed stats available through inspection.
-- Preview the consequences of movement, shooting and bombardment before players commit.
+- Preview the consequences of movement, shooting and bombardment before players commit. Field Gun shells follow the previewed arc, illuminate the ground beneath them and briefly shake the camera on impact.
 - Deterministic previews must match the outcome exactly. Cap predicted HP loss at the target’s remaining HP.
 
 ## Immediate proof of concept

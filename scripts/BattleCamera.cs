@@ -37,6 +37,8 @@ public partial class BattleCamera : Camera3D
 	private Vector2 _pendingDrag;
 	private Vector2 _dragVelocity;
 	private ulong _lastDragMotionMs;
+	private Tween _impactShake;
+	private Vector2 _shakeOrigin;
 
 	public void FocusOn(Vector3 planetCenter, Vector3 surfaceDirection)
 	{
@@ -49,16 +51,20 @@ public partial class BattleCamera : Camera3D
 		UpdateOrbit();
 	}
 
-	public void ShakeImpact()
+	public void ShakeImpact(float intensity = 1f)
 	{
-		var origin = new Vector2(HOffset, VOffset);
-		var shake = CreateTween();
-		shake.TweenMethod(Callable.From<float>(progress =>
+		// Overlapping impacts must return to the original camera offset.
+		if (_impactShake?.IsValid() == true)
+			_impactShake.Kill();
+		else
+			_shakeOrigin = new Vector2(HOffset, VOffset);
+		_impactShake = CreateTween();
+		_impactShake.TweenMethod(Callable.From<float>(progress =>
 		{
 			float decay = 1f - progress;
-			float strength = Size * 0.024f * decay * decay;
-			HOffset = origin.X + Mathf.Sin(progress * Mathf.Tau * 7f) * strength;
-			VOffset = origin.Y + Mathf.Cos(progress * Mathf.Tau * 9f) * strength * 0.65f;
+			float strength = Size * 0.024f * intensity * decay * decay;
+			HOffset = _shakeOrigin.X + Mathf.Sin(progress * Mathf.Tau * 7f) * strength;
+			VOffset = _shakeOrigin.Y + Mathf.Cos(progress * Mathf.Tau * 9f) * strength * 0.65f;
 		}), 0f, 1f, 0.42);
 	}
 
