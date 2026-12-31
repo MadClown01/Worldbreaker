@@ -13,8 +13,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public const int UnitMaxHp = 10;
 	public const int BaseMaxHp = 20;
 	public const int ActionsPerTurn = 2;
-	private const int BaseRequisition = 10;
-	private const int CityRequisition = 5;
+	public const int BaseRequisition = 10;
+	public const int CityRequisition = 5;
 
 	private static readonly Dictionary<UnitKind, int> ProductionCosts = new()
 	{
@@ -66,7 +66,9 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	}
 
 	public int Requisition { get; private set; } = BaseRequisition;
-	public int RequisitionPerTurn => BaseRequisition + CityRequisition * _friendlyCities.Count;
+	public int ControlledCityCount => _friendlyCities.Count;
+	public int CityIncome => CityRequisition * ControlledCityCount;
+	public int RequisitionPerTurn => BaseRequisition + CityIncome;
 	public bool ControlsCity(int tileId) => _friendlyCities.Contains(tileId);
 
 	private void CaptureCity(Tile tile, bool friendly)

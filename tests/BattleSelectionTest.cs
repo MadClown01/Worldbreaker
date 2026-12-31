@@ -24,6 +24,22 @@ public class BattleSelectionTest
 		await Hover(forest);
 		AssertBool(label.Visible).IsTrue();
 		AssertString(label.Text).IsEqual($"Tile {forest.Data.Id} · Grassland (pine forest)");
+		var city = scene.GetNode<TileView>("Tile_28");
+		await Hover(city);
+		AssertString(label.Text).IsEqual("Tile 28 · City · Enemy controlled\n+5 requisition per turn\nEnd movement here to capture.");
+		await scene.ToSignal(scene.GetTree(), SceneTree.SignalName.ProcessFrame);
+		await scene.ToSignal(scene.GetTree(), SceneTree.SignalName.ProcessFrame);
+		var marker = scene.GetNode<IncomeMarker>("BattleHud/CityMarkers/City_28");
+		AssertBool(marker.Visible).IsTrue();
+		AssertInt(marker.Income).IsEqual(5);
+		AssertBool(marker.FactionColor.R > marker.FactionColor.B).IsTrue();
+		AssertBool(marker.MouseFilter == Control.MouseFilterEnum.Ignore).IsTrue();
+		var garrison = scene.GetNode<Control>("BattleHud/UnitBadges").GetChildren().OfType<UnitBadge>()
+			.Where(badge => badge.Visible && badge.Display.Kind == Firefight.UnitKind.LineInfantry)
+			.MinBy(badge => badge.Position.DistanceSquaredTo(marker.Position));
+		AssertBool(marker.GetGlobalRect().Intersects(garrison.GetGlobalRect())).IsFalse();
+		await MovePointer(marker.GetGlobalRect().GetCenter());
+		AssertString(label.Text).Contains("Enemy controlled");
 		await Hover(ocean);
 		AssertString(label.Text).IsEqual($"Tile {ocean.Data.Id} · Ocean");
 		await MovePointer(new Vector2(-1, -1));
@@ -281,7 +297,8 @@ public class BattleSelectionTest
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var badges = hud.GetNode<Control>("UnitBadges");
 		var requisition = hud.GetNode<Label>("RequisitionLabel");
-		AssertString(requisition.Text).IsEqual("Requisition: 10 (+10/turn)");
+		AssertString(requisition.TooltipText).IsEqual("Base income  +10\nCities (0 × 5)  +0\nTotal  +10 per turn");
+		AssertString(requisition.Text).IsEqual("◆ Requisition: 10 (+10/turn)");
 		var infantry = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Selected);
 		var tank = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Kind == Firefight.UnitKind.MediumTank);
 		AssertInt(tank.Display.Hp).IsEqual(20);
@@ -315,7 +332,7 @@ public class BattleSelectionTest
 		AssertBool(harrow.IsVisibleInTree() && harrow.Disabled).IsTrue();
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
 		produce.EmitSignal(BaseButton.SignalName.Pressed);
-		AssertString(requisition.Text).IsEqual("Requisition: 0 (+10/turn)");
+		AssertString(requisition.Text).IsEqual("◆ Requisition: 0 (+10/turn)");
 		AssertInt(badges.GetChildCount()).IsEqual(11);
 		var recruit = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Actions == 0);
 		AssertBool(recruit.Display.Overwatch).IsFalse();
@@ -414,7 +431,7 @@ public class BattleSelectionTest
 			await tree.ToSignal(tree.CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
 
 		var enemies = badges.GetChildren().OfType<UnitBadge>().Where(b => !b.Display.Friendly);
-		AssertString(hud.GetNode<Label>("RequisitionLabel").Text).IsEqual("Requisition: 20 (+10/turn)");
+		AssertString(hud.GetNode<Label>("RequisitionLabel").Text).IsEqual("◆ Requisition: 20 (+10/turn)");
 		AssertInt(enemies.Count(b => b.Display.Kind == Firefight.UnitKind.Infantry)).IsEqual(2);
 		AssertBool(scene.GetNode<TileView>("Tile_28").HasNode("InfantrySquad")).IsTrue();
 		var militia = enemies.SingleOrDefault(b => b.Display.Kind == Firefight.UnitKind.Militia);
@@ -438,6 +455,14 @@ public class BattleSelectionTest
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var badges = hud.GetNode<Control>("UnitBadges");
 		var badge = badges.GetNode<UnitBadge>("FriendlyBaseBadge");
+		var friendly = badge.GetNode<IncomeMarker>("Income");
+		var enemy = badges.GetNode<IncomeMarker>("EnemyBaseBadge/Income");
+		AssertInt(friendly.Income).IsEqual(10);
+		AssertInt(enemy.Income).IsEqual(10);
+		AssertBool(friendly.FactionColor.B > friendly.FactionColor.R).IsTrue();
+		AssertBool(enemy.FactionColor.R > enemy.FactionColor.B).IsTrue();
+		AssertBool(badges.HasNode("ShieldGeneratorBadge/Income")).IsFalse();
+		AssertBool(friendly.GetGlobalRect().Intersects(badge.GetGlobalRect())).IsFalse();
 		var bombardment = hud.GetNode<Button>("FleetAbilities/Abilities/BombardmentButton");
 		var tree = scene.GetTree();
 		camera.FocusOn(scene.GlobalPosition, roof - scene.GlobalPosition);

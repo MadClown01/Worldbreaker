@@ -73,6 +73,7 @@ public partial class BattleScene : Node3D
 	private readonly Dictionary<int, UnitPresenter> _units = new();
 	private readonly Dictionary<Inspection, (Node3D Building, UnitBadge Badge)> _bases = new();
 	private Control _unitBadges;
+	private readonly Dictionary<int, IncomeMarker> _cityMarkers = new();
 	private Control _unitCard;
 	private Label _unitCardTitle;
 	private Label _unitCardHp;
@@ -136,8 +137,14 @@ public partial class BattleScene : Node3D
 		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, deployment[1]));
 		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, deployment[2]));
 		AddUnitPresenter(_firefight.Enemy);
+		var markers = GetNode<Control>("BattleHud/CityMarkers");
 		foreach (var city in tiles.Where(tile => tile.Terrain == TerrainType.City))
+		{
 			AddUnitPresenter(_firefight.AddCityGarrison(city));
+			var marker = new IncomeMarker { Name = $"City_{city.Id}", Income = Firefight.CityRequisition };
+			markers.AddChild(marker);
+			_cityMarkers.Add(city.Id, marker);
+		}
 		AddBase(_firefight.FriendlyBase.Tile, Inspection.FriendlyBase);
 		AddBase(generatorTile, Inspection.ShieldGenerator);
 		var enemyBase = AddBase(_firefight.EnemyBase.Tile, Inspection.EnemyBase);
@@ -249,6 +256,15 @@ public partial class BattleScene : Node3D
 			PositionBadge(presenter.Badge, presenter.Anchor);
 		foreach (var (building, badge) in _bases.Values)
 			PositionBadge(badge, building.GlobalPosition);
+		foreach (var (id, marker) in _cityMarkers)
+		{
+			var tile = _tileViews[id];
+			var anchor = tile.ToGlobal(tile.Data.Center);
+			marker.Visible = (anchor - GlobalPosition).Dot(towardsCamera) > 0;
+			// Keep the centre column clear for the garrison badge and action pips.
+			if (marker.Visible)
+				marker.Position = (_camera.UnprojectPosition(anchor) + new Vector2(32, -clearance - marker.Size.Y)).Round();
+		}
 
 		void PositionBadge(UnitBadge badge, Vector3 anchor)
 		{
@@ -308,7 +324,15 @@ public partial class BattleScene : Node3D
 		building.Name = name;
 		building.Transform = new Transform3D(new Basis(up.Cross(west), up, west), baseTile.Center);
 		_tileViews[baseTile.Id].AddChild(building);
-		_bases.Add(inspection, (building, AddBadge($"{name}Badge")));
+		var badge = AddBadge($"{name}Badge");
+		_bases.Add(inspection, (building, badge));
+		if (inspection != Inspection.ShieldGenerator)
+		{
+			var marker = new IncomeMarker { Name = "Income", Income = Firefight.BaseRequisition };
+			badge.AddChild(marker);
+			marker.Position = new Vector2(badge.Size.X + 12, badge.Size.Y - marker.Size.Y);
+			marker.Refresh(TileView.ControlColor(inspection == Inspection.FriendlyBase));
+		}
 		return building;
 	}
 
@@ -455,20 +479,24 @@ public partial class BattleScene : Node3D
 	{
 		var viewport = GetViewport();
 		TileView hovered = null;
+		Tile inspected = null;
 		if (_pointerPosition is Vector2 pointer
 			&& viewport.GetVisibleRect().HasPoint(pointer) && viewport.GuiGetHoveredControl() is null)
 		{
 			_hoverRay.From = _camera.ProjectRayOrigin(pointer);
 			_hoverRay.To = _hoverRay.From + _camera.ProjectRayNormal(pointer) * _camera.Far;
 			hovered = PickTile(_hoverRay, _targetingBombardment);
+			inspected = hovered?.Data;
+			foreach (var (id, marker) in _cityMarkers)
+				if (marker.Visible && marker.GetGlobalRect().HasPoint(pointer))
+					inspected = _tileViews[id].Data;
 		}
-
-		if (hovered?.Data.Id != _hoveredTileId)
+		if (inspected?.Id != _hoveredTileId)
 		{
-			_hoveredTileId = hovered?.Data.Id;
-			_tileIdentifier.Visible = hovered is not null;
-			if (hovered is not null)
-				_tileIdentifier.Text = DescribeTile(hovered.Data);
+			_hoveredTileId = inspected?.Id;
+			_tileIdentifier.Visible = inspected is not null;
+			if (inspected is not null)
+				_tileIdentifier.Text = DescribeTile(inspected);
 		}
 
 		bool preview = _firefight.CanOrder(_firefight.SelectedUnit)
@@ -477,8 +505,15 @@ public partial class BattleScene : Node3D
 		UpdateOrderPreview(preview ? hovered : null);
 	}
 
-	private static string DescribeTile(Tile tile)
+	private string DescribeTile(Tile tile)
 	{
+		if (tile.Terrain == TerrainType.City)
+		{
+			bool friendly = _firefight.ControlsCity(tile.Id);
+			string owner = friendly ? "You control this city" : "Enemy controlled";
+			string hint = friendly ? "Control lasts until recaptured." : "End movement here to capture.";
+			return $"Tile {tile.Id} · City · {owner}\n+{Firefight.CityRequisition} requisition per turn\n{hint}";
+		}
 		string terrain = tile.Terrain == TerrainType.Grass ? "Grassland" : tile.Terrain.ToString();
 		if (tile.HasPineForest)
 			terrain += " (pine forest)";
@@ -1046,7 +1081,10 @@ public partial class BattleScene : Node3D
 			: _firefight.EnemyBase.Hp == 0 ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
 			: "Your Turn";
-		_requisitionLabel.Text = $"Requisition: {_firefight.Requisition} (+{_firefight.RequisitionPerTurn}/turn)";
+		_requisitionLabel.Text = $"◆ Requisition: {_firefight.Requisition} (+{_firefight.RequisitionPerTurn}/turn)";
+		_requisitionLabel.TooltipText = $"Base income  +{Firefight.BaseRequisition}\n"
+			+ $"Cities ({_firefight.ControlledCityCount} × {Firefight.CityRequisition})  +{_firefight.CityIncome}\n"
+			+ $"Total  +{_firefight.RequisitionPerTurn} per turn";
 	}
 
 	private Firefight.Base GetBuilding(Inspection inspection) => inspection switch
@@ -1124,7 +1162,13 @@ public partial class BattleScene : Node3D
 		foreach (var (id, view) in _tileViews)
 		{
 			if (view.Data.Terrain == TerrainType.City)
-				view.SetCityControl(_firefight.ControlsCity(id));
+			{
+				bool controlled = _firefight.ControlsCity(id);
+				view.SetCityControl(controlled);
+				_cityMarkers[id].Refresh(TileView.ControlColor(controlled));
+				if (_hoveredTileId == id)
+					_tileIdentifier.Text = DescribeTile(view.Data);
+			}
 
 			if (_targetingBombardment || _bombardmentIncoming)
 			{

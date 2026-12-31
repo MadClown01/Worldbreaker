@@ -113,9 +113,11 @@ namespace Worldbreaker.UI
 			}
 		}
 
+		public static Color ControlColor(bool friendly) => friendly ? new Color("559eff") : new Color("ff6545");
+
 		public void SetCityControl(bool friendly)
 		{
-			_cityOutline.AlbedoColor = friendly ? new Color("559eff") : new Color("ff6545");
+			_cityOutline.AlbedoColor = ControlColor(friendly);
 		}
 
 		public void SetOccupied(bool occupied)

@@ -146,6 +146,8 @@ public class FirefightTest
 		AssertBool(fight.ControlsCity(1)).IsEqual(stopAtFirstCity);
 		AssertBool(fight.ControlsCity(2)).IsTrue();
 		AssertInt(fight.Requisition).IsEqual(10);
+		AssertInt(fight.ControlledCityCount).IsEqual(stopAtFirstCity ? 2 : 1);
+		AssertInt(fight.CityIncome).IsEqual(income - 10);
 		AssertInt(fight.RequisitionPerTurn).IsEqual(income);
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
 		fight.ResolveEnemyAttack();
@@ -172,6 +174,7 @@ public class FirefightTest
 		fight.ResolveEnemyAttack();
 		AssertInt(fight.Enemy.Tile.Id).IsEqual(1);
 		AssertBool(fight.ControlsCity(1)).IsFalse();
+		AssertInt(fight.CityIncome).IsEqual(0);
 		fight.FinishEnemyTurn();
 		AssertInt(fight.Requisition).IsEqual(20);
 	}
