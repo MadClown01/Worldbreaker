@@ -449,20 +449,16 @@ public class FirefightTest
 	}
 
 	[TestCase]
-	public void WaitingForFleetPreservesManualFireAndResetsNextTurn()
+	public void UnusedBombardmentDoesNotBlockEndingTurn()
 	{
 		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 });
-		AssertBool(fight.HasFleetOrder).IsTrue();
-		fight.WaitForFleet();
-		AssertBool(fight.HasFleetOrder).IsFalse();
 		AssertBool(fight.CanBombard).IsTrue();
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
 		fight.ResolveEnemyAttack();
 		fight.FinishEnemyTurn();
-		AssertBool(fight.HasFleetOrder).IsTrue();
+		AssertBool(fight.CanBombard).IsTrue();
 		fight.EnableUnlimitedFleetAbilities();
 		AssertBool(fight.TryBombard(1)).IsTrue();
-		AssertBool(fight.HasFleetOrder).IsFalse();
 		AssertBool(fight.CanBombard).IsTrue();
 	}
 
@@ -724,6 +720,7 @@ public class FirefightTest
 		AssertBool(fight.NextUnit() is null).IsTrue();
 		AssertBool(fight.ClickTile(tank.Id)).IsTrue();
 		AssertInt(fight.SelectedUnit.ActionsRemaining).IsEqual(3);
+		AssertBool(fight.NeedsOrders(fight.SelectedUnit)).IsTrue();
 		fight.WaitSelectedUnit();
 
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();

@@ -215,14 +215,15 @@ public class BattleSelectionTest
 		AssertInt(tank.Display.Actions.Value).IsEqual(3);
 		hud.GetNode<Button>("WaitButton").EmitSignal(BaseButton.SignalName.Pressed);
 		AssertBool(infantry.Display.Selected).IsFalse();
-		AssertBool(infantry.Display.Ready).IsTrue();
+		AssertBool(infantry.Display.Ready).IsFalse();
+		AssertBool(infantry.Display.Skipped).IsTrue();
 		AssertBool(infantry.Display.Overwatch).IsTrue();
 		AssertInt(infantry.Display.Actions.Value).IsEqual(Firefight.ActionsPerTurn);
 		AssertBool(badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Selected) != infantry).IsTrue();
 
 		var opening = scene.GetNode<TileView>("Area3D");
 		await ClickTile(camera, opening);
-		AssertBool(infantry.Display.Selected).IsTrue();
+		AssertBool(infantry.Display.Selected && infantry.Display.Ready && !infantry.Display.Skipped).IsTrue();
 		// Free a passable tile beside the base for the recruit.
 		var destination = scene.GetChildren().OfType<TileView>().First(tile =>
 			opening.Data.NeighborIds.Contains(tile.Data.Id) && tile.InputRayPickable
@@ -254,7 +255,30 @@ public class BattleSelectionTest
 	});
 
 	[TestCase]
-	public async Task FleetCanWaitAndStillFireManually() => await WithBattle(async scene =>
+	public async Task ProductionShortcutOnlyShowsWhenBaseNeedsSelecting() => await WithBattle(async scene =>
+	{
+		var hud = scene.GetNode<CanvasLayer>("BattleHud");
+		var next = hud.GetNode<Button>("EndTurnButton");
+		var skip = hud.GetNode<Button>("WaitButton");
+		var opening = scene.GetNode<TileView>("Area3D");
+		var destination = scene.GetChildren().OfType<TileView>().First(tile =>
+			opening.Data.NeighborIds.Contains(tile.Data.Id) && tile.InputRayPickable
+			&& !tile.HasNode("MediumTank") && !tile.HasNode("FieldGun") && !tile.HasNode("FriendlyBase"));
+		await ClickTile(scene.GetNode<BattleCamera>("Camera3D"), destination, MouseButton.Right);
+		for (int i = 0; i < 3 && skip.Text == "Skip Unit (Space)"; i++)
+			skip.EmitSignal(BaseButton.SignalName.Pressed);
+
+		AssertString(next.Text).IsEqual("Choose Production");
+		using var escape = new InputEventKey { Keycode = Key.Escape, Pressed = true };
+		scene.GetViewport().PushInput(escape, true);
+		AssertString(next.Text).IsEqual("Choose Production (Enter)");
+		using var enter = new InputEventKey { Keycode = Key.Enter, Pressed = true };
+		scene.GetViewport().PushInput(enter, true);
+		AssertString(next.Text).IsEqual("Choose Production");
+	});
+
+	[TestCase]
+	public async Task CycleKeepsUnitsPendingAndUnusedFleetDoesNotBlockEndTurn() => await WithBattle(async scene =>
 	{
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var menu = hud.GetNode<Control>("FleetAbilities");
@@ -263,22 +287,37 @@ public class BattleSelectionTest
 		var strike = menu.GetNode<Button>("Abilities/BombardmentButton");
 		var card = hud.GetNode<Control>("UnitCard");
 		AssertBool(strike.IsVisibleInTree() && !strike.Disabled).IsTrue();
-		for (int i = 0; i < 4 && card.Visible; i++)
-			wait.EmitSignal(BaseButton.SignalName.Pressed);
-
-		AssertBool(menu.Visible && wait.Visible).IsTrue();
-		AssertBool(card.Visible).IsFalse();
-		AssertString(next.Text).IsEqual("Next Order (Enter)");
+		var reminder = hud.GetNode<Label>("FleetReminder");
+		AssertBool(reminder.Visible).IsFalse();
+		AssertBool(card.GetGlobalRect().Encloses(wait.GetGlobalRect())).IsTrue();
+		AssertString(wait.Text).IsEqual("Skip Unit (Space)");
+		for (int i = 0; i < 3; i++)
+		{
+			next.EmitSignal(BaseButton.SignalName.Pressed);
+			AssertString(next.Text).IsEqual("3 units need orders\nNext Unit (Enter)");
+		}
 		wait.EmitSignal(BaseButton.SignalName.Pressed);
+		AssertString(next.Text).IsEqual("2 units need orders\nNext Unit (Enter)");
+		wait.EmitSignal(BaseButton.SignalName.Pressed);
+		AssertString(next.Text).IsEqual("1 unit needs orders\nNext Unit (Enter)");
+		wait.EmitSignal(BaseButton.SignalName.Pressed);
+		if (wait.Visible)
+		{
+			AssertString(next.Text).IsEqual("Choose Production");
+			AssertString(wait.Text).IsEqual("Skip Production (Space)");
+			wait.EmitSignal(BaseButton.SignalName.Pressed);
+		}
+		AssertBool(menu.Visible && reminder.Visible).IsTrue();
+		AssertBool(card.Visible || wait.Visible).IsFalse();
 		AssertString(next.Text).IsEqual("End Turn (Enter)");
 
 		AssertBool(strike.IsVisibleInTree() && !strike.Disabled).IsTrue();
 		strike.ButtonPressed = true;
-		AssertBool(next.Disabled).IsTrue();
+		AssertBool(next.Disabled && !reminder.Visible).IsTrue();
 		await ClickTile(scene.GetNode<BattleCamera>("Camera3D"), scene.GetNode<TileView>("Area3D"));
 		var tree = scene.GetTree();
 		await tree.ToSignal(tree.CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
-		AssertBool(strike.Disabled && !next.Disabled).IsTrue();
+		AssertBool(strike.Disabled && !next.Disabled && !reminder.Visible).IsTrue();
 		AssertString(next.Text).IsEqual("End Turn (Enter)");
 	});
 

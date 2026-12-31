@@ -23,7 +23,7 @@ public partial class UnitBadge : Control
 
 	internal readonly record struct State(Firefight.UnitKind? Kind, bool Friendly, int Hp,
 		int? Actions, bool Fired, bool Ready, bool Selected, bool Shield = false,
-		bool Overwatch = false, bool Threat = false, int PredictedLoss = 0)
+		bool Overwatch = false, bool Threat = false, bool Skipped = false, int PredictedLoss = 0)
 	{
 		public int MaxHp => Kind is { } kind ? Firefight.GetUnitMaxHp(kind) : Firefight.BaseMaxHp;
 	}
@@ -48,7 +48,9 @@ public partial class UnitBadge : Control
 		frame.CopyTo(outline, 0);
 		outline[^1] = frame[0];
 		if (Display.Selected)
-			DrawPolyline(outline, Colors.White, 7, true);
+			DrawPolyline(outline, Colors.White, 10, true);
+		else if (Display.Ready)
+			DrawPolyline(outline, new Color("72caff"), 7, true);
 		if (Display.Threat)
 			DrawPolyline(outline, new Color("ff7043"), 9, true);
 		DrawPolyline(outline, Ink, 3, true);
@@ -71,6 +73,12 @@ public partial class UnitBadge : Control
 		else
 			DrawTextureRect(icon, new Rect2(4, 4, 32, 32), false, subdued ? Colors.LightGray : Colors.White);
 
+		if (Display.Skipped)
+		{
+			DrawCircle(new Vector2(2, 4), 10, Ink);
+			DrawColoredPolygon([new(-3, -1), new(4, 4), new(-3, 9)], Ivory);
+			DrawRect(new Rect2(5, -1, 2, 10), Ivory);
+		}
 		if (Display.Overwatch)
 		{
 			var eye = new Vector2(38, 4);

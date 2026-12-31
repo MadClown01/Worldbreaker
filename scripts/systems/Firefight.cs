@@ -41,7 +41,6 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	private readonly Queue<int> _enemyTurns = new();
 	private bool _friendlyProduced;
 	private bool _friendlyBaseWaiting;
-	private bool _fleetWaiting;
 
 	public IEnumerable<Unit> FriendlyUnits => _units.Values.Where(unit => unit.IsFriendly);
 	public IEnumerable<Unit> EnemyUnits => _units.Values.Where(unit => !unit.IsFriendly);
@@ -142,13 +141,6 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public bool IsEnemyTurn => _phase != Phase.Player;
 	public bool CanEndTurn => !Finished && !IsEnemyTurn;
 	public bool CanBombard => CanEndTurn && (UnlimitedFleetAbilities || !BombardmentUsed);
-	public bool HasFleetOrder => CanBombard && !BombardmentUsed && !_fleetWaiting;
-
-	public void WaitForFleet()
-	{
-		if (HasFleetOrder)
-			_fleetWaiting = true;
-	}
 
 	public bool CanOrder(Unit unit) => CanEndTurn && unit is { IsAlive: true, ActionsRemaining: > 0 };
 	public bool EnemyIsTargetable => ExpectedShotDamage > 0;
@@ -184,8 +176,12 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			|| ShieldGenerator is { Hp: > 0 } && ShotDamageAt(unit, ShieldGenerator.Tile.Id) > 0
 			|| FindMovementRoutes(unit.Tile.Id, unit.ActionsRemaining).Keys.Any(CanMoveInto));
 
+	public bool IsSkipped(Unit unit) => _waitingUnits.Contains(unit.Id);
+
+	public bool NeedsOrders(Unit unit) => unit.IsFriendly && !IsSkipped(unit) && HasOrders(unit);
+
 	public Unit NextUnit(int? after = null) => FriendlyUnits
-		.Where(unit => !_waitingUnits.Contains(unit.Id) && HasOrders(unit))
+		.Where(NeedsOrders)
 		.OrderBy(unit => after.HasValue && unit.Id <= after.Value)
 		.ThenBy(unit => unit.Id)
 		.FirstOrDefault();
@@ -535,7 +531,6 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		_waitingUnits.Clear();
 		_friendlyProduced = false;
 		_friendlyBaseWaiting = false;
-		_fleetWaiting = false;
 		BombardmentUsed = false;
 		if (!Finished)
 			Requisition += RequisitionPerTurn;
