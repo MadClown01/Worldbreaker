@@ -24,6 +24,8 @@ The central image is the beauty of the weapon and the ugliness of what it does. 
 
 ### Frontier terrain
 
+Follow the approved [biome transitions](concept-art/approved/terrain-biome-transitions.png). Tundra carries patches of snow over sage ground beside the ice caps. Savannah thins the pasture tufts and warms the grass to gold around the desert. Keep the ochre dune ripples low and scatter sandstone near the edges.
+
 Use [The Foundry Basin](concept-art/approved/planet-foundry-basin.png) as the approved landscape reference for the frontier world. Broad grasslands, dark clusters of trees and stepped cliffs frame the river and isolated industrial settlements.
 
 ### Grass

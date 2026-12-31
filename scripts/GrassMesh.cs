@@ -1,11 +1,11 @@
 using Godot;
+using Worldbreaker.Systems;
 using TileModel = Worldbreaker.Systems.Tile;
 
 namespace Worldbreaker.UI;
 
 internal static class GrassMesh
 {
-	private const int Clusters = 14;
 	private const int BladesPerTuft = 38;
 
 	public static ArrayMesh Build(TileModel tile, float faceScale, out Vector4[] shadows)
@@ -13,13 +13,20 @@ internal static class GrassMesh
 		using var random = new RandomNumberGenerator { Seed = 4127UL + (ulong)tile.Id };
 		using var surface = new SurfaceTool();
 		surface.Begin(Mesh.PrimitiveType.Triangles);
-		shadows = new Vector4[Clusters];
+		int clusters = tile.Terrain switch
+		{
+			TerrainType.Tundra => 7,
+			TerrainType.Savannah => 9,
+			TerrainType.Desert => 4,
+			_ => 14
+		};
+		shadows = new Vector4[clusters];
 		int sides = tile.Vertices.Count;
 		float phase = random.RandfRange(0, sides);
-		for (int i = 0; i < Clusters; i++)
+		for (int i = 0; i < clusters; i++)
 		{
 			// Spread clusters around the perimeter and leave the centre open for units.
-			float perimeter = phase + (i + random.RandfRange(0.1f, 0.9f)) * sides / Clusters;
+			float perimeter = phase + (i + random.RandfRange(0.1f, 0.9f)) * sides / clusters;
 			int edge = Mathf.FloorToInt(perimeter) % sides;
 			var a = tile.Vertices[edge] - tile.Center;
 			var b = tile.Vertices[(edge + 1) % sides] - tile.Center;
@@ -32,10 +39,10 @@ internal static class GrassMesh
 			float radius = 0.14f * size;
 			shadows[i] = new Vector4(start.X, start.Y, start.Z, 1f / (radius * radius));
 
-			if (i == 0 || i == Clusters / 2)
+			if (i == 0 || i == clusters / 2 || tile.Terrain == TerrainType.Desert)
 			{
-				AddStone(surface, start, normal, tangent, 0.06f * size);
-				AddStone(surface, start + tangent * 0.075f * size, normal, bitangent, 0.032f * size);
+				AddStone(surface, start, normal, tangent, 0.06f * size, tile.Terrain);
+				AddStone(surface, start + tangent * 0.075f * size, normal, bitangent, 0.032f * size, tile.Terrain);
 				continue;
 			}
 
@@ -50,12 +57,18 @@ internal static class GrassMesh
 		return surface.Commit();
 	}
 
-	private static void AddStone(SurfaceTool surface, Vector3 start, Vector3 normal, Vector3 tangent, float radius)
+	private static void AddStone(SurfaceTool surface, Vector3 start, Vector3 normal, Vector3 tangent, float radius,
+		TerrainType terrain)
 	{
 		var across = normal.Cross(tangent) * 0.76f;
 		var top = start + (normal * 0.72f + tangent * 0.16f) * radius;
 		var baseColor = new Color(0.09f, 0.07f, 0.045f);
-		var capColor = new Color(0.5f, 0.4f, 0.26f);
+		var capColor = terrain switch
+		{
+			TerrainType.Desert => new Color(0.85f, 0.38f, 0.14f),
+			TerrainType.Tundra => new Color(0.4f, 0.43f, 0.46f),
+			_ => new Color(0.5f, 0.4f, 0.26f)
+		};
 		var a = start + tangent * radius;
 		for (int i = 1; i <= 6; i++)
 		{

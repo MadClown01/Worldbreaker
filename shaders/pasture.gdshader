@@ -2,6 +2,8 @@ shader_type spatial;
 
 uniform vec4 tint : source_color;
 uniform bool highlighted;
+uniform bool tundra;
+uniform bool desert;
 // Grass stores XYZ centres. Pines store planar XY centres and projected length in Z.
 // Both store inverse squared radius in W.
 uniform vec4 shadows[84];
@@ -57,6 +59,16 @@ void fragment() {
 	float detail = (grain - 0.5) * (1.0 - smoothstep(0.5, 1.6, fwidth(brush.y) * 118.0));
 	float straw = smoothstep(0.48, 0.98, meadow * 0.75 + streaks * 0.25 + detail * 0.25);
 	vec3 grass = mix(tint.rgb, vec3(0.61, 0.37, 0.085), highlighted ? 0.0 : straw * 0.6);
+	if (tundra && !highlighted) {
+		float snow = smoothstep(0.56, 0.7, meadow * 0.72 + streaks * 0.28 + detail * 0.16);
+		grass = mix(tint.rgb, vec3(0.68, 0.76, 0.82), snow);
+	}
+	if (desert && !highlighted) {
+		// Offset the sunlit slope from the narrow lee shadow of each dune.
+		float phase = brush.y * 17.0 + 1.8 * sin(field.x * 2.8) + meadow * 3.0;
+		float dunes = sin(phase) - 0.45 * sin(phase * 2.0);
+		grass = tint.rgb * (1.0 + dunes * 0.16);
+	}
 	float light;
 	if (shadow_axis != vec3(0.0)) {
 		light = forest_shade(position.xy);

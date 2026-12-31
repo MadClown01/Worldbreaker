@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Worldbreaker.Systems
 {
-	public enum TerrainType { Grass, Ice, Ocean, Mountain, City }
+	public enum TerrainType { Grass, Ice, Ocean, Mountain, City, Tundra, Savannah, Desert }
 
 	public class Tile
 	{
@@ -15,6 +15,7 @@ namespace Worldbreaker.Systems
 		public bool IsPentagon { get; set; }
 		public TerrainType Terrain { get; set; }
 		public bool HasPineForest { get; set; }
-		public bool IsPassable => Terrain is TerrainType.Grass or TerrainType.Ice or TerrainType.City;
+		public bool IsPassable => Terrain is TerrainType.Grass or TerrainType.Ice or TerrainType.City
+			or TerrainType.Tundra or TerrainType.Savannah or TerrainType.Desert;
 	}
 }

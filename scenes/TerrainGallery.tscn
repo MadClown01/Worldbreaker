@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://o58amleu4e7b" path="res://scripts/TerrainGallery.cs" id="1_gallery"]
+
+[sub_resource type="Environment" id="Environment_gallery"]
+background_mode = 1
+background_color = Color(0.065, 0.075, 0.09, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.76, 0.82, 0.90, 1)
+ambient_light_sky_contribution = 0.0
+ambient_light_energy = 0.72
+
+[node name="TerrainGallery" type="Node3D"]
+script = ExtResource("1_gallery")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+projection = 1
+position = Vector3(0, 0, 15)
+environment = SubResource("Environment_gallery")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.921061, 0.32768422, -0.2104036, 0, 0.5403023, 0.84147096, 0.38941833, -0.77504605, 0.49765134, 0, 0, 0)
+light_energy = 1.4

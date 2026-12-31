@@ -214,6 +214,18 @@ public class HexasphereTest
 		var startingView = (pentagon.SurfaceNormal + friendly.SurfaceNormal + enemy.SurfaceNormal).Normalized();
 		PlanetTerrain.Assign(tiles, startingView, pentagon, friendly, enemy);
 
+		var tundra = tiles.Where(tile => tile.Terrain == TerrainType.Tundra).ToArray();
+		AssertBool(tundra.Any(tile => tile.SurfaceNormal.Y > 0)).IsTrue();
+		AssertBool(tundra.Any(tile => tile.SurfaceNormal.Y < 0)).IsTrue();
+		AssertBool(tundra.All(tile => tile.NeighborIds.Any(id => tiles[id].Terrain == TerrainType.Ice))).IsTrue();
+		var desert = tiles.Where(tile => tile.Terrain == TerrainType.Desert).ToArray();
+		AssertBool(desert.Length > 1).IsTrue();
+		AssertBool(desert.All(tile => tile.NeighborIds.Any(id => tiles[id].Terrain == TerrainType.Desert))).IsTrue();
+		var savannah = tiles.Where(tile => tile.Terrain == TerrainType.Savannah).ToArray();
+		AssertBool(savannah.Length > 0).IsTrue();
+		AssertBool(savannah.All(tile => tile.NeighborIds.Any(id => tiles[id].Terrain == TerrainType.Desert))).IsTrue();
+		AssertBool(tundra.Concat(desert).Concat(savannah).All(tile => tile.IsPassable)).IsTrue();
+
 		var forests = tiles.Where(tile => tile.HasPineForest).ToArray();
 		AssertInt(forests.Length).IsEqual(4);
 		AssertBool(forests.All(tile => tile.Terrain == TerrainType.Grass && tile.IsPassable)).IsTrue();
@@ -239,6 +251,40 @@ public class HexasphereTest
 		{
 			AssertBool(tile.IsPassable).IsTrue();
 			AssertBool(tile.NeighborIds.All(id => tiles[id].IsPassable)).IsTrue();
+		}
+	}
+
+	[TestCase]
+	public void GalleryShowsBothShapesExceptForTheHexagonOnlyCity()
+	{
+		var gallery = GD.Load<PackedScene>("res://scenes/TerrainGallery.tscn").Instantiate<UI.TerrainGallery>();
+		try
+		{
+			gallery.BuildSamples();
+			var views = gallery.GetChildren().OfType<UI.Tile>().ToArray();
+			foreach (bool pentagon in new[] { false, true })
+			{
+				var shape = views.Where(view => view.Data.IsPentagon == pentagon).ToArray();
+				AssertInt(shape.Count(view => view.HasNode("Pines"))).IsEqual(1);
+				foreach (var terrain in System.Enum.GetValues<TerrainType>())
+				{
+					int expected = pentagon && terrain == TerrainType.City ? 0 : 1;
+					AssertInt(shape.Count(view => view.Data.Terrain == terrain && !view.Data.HasPineForest)).IsEqual(expected);
+				}
+			}
+			foreach (var view in views.Where(view => view.Data.Terrain is TerrainType.Tundra
+				or TerrainType.Savannah or TerrainType.Desert))
+			{
+				var material = (ShaderMaterial)view.GetNode<MeshInstance3D>("MeshInstance3D").GetActiveMaterial(0);
+				view.SetColor(Colors.Blue);
+				AssertBool(material.GetShaderParameter("highlighted").AsBool()).IsTrue();
+				view.SetColor(view.BaseColor);
+				AssertBool(material.GetShaderParameter("highlighted").AsBool()).IsFalse();
+			}
+		}
+		finally
+		{
+			gallery.Free();
 		}
 	}
 

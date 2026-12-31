@@ -3,6 +3,7 @@
 ## Scene composition
 
 - [BattleScene](scenes/BattleScene.tscn) is the main scene. The bootstrapper builds the planet from the [tile prefab](prefabs/tile.tscn) and positions the [orbit camera](scripts/BattleCamera.cs) over the starting units.
+- Open [TerrainGallery](scenes/TerrainGallery.tscn) and press F6 to compare hexagons and pentagons. Cities appear only on hexagons in the gallery. Left-drag to pan and scroll to zoom.
 
 ## Model, view and presenter
 

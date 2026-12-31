@@ -32,6 +32,9 @@ namespace Worldbreaker.UI
 				TerrainType.Ice => Colors.White,
 				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
 				TerrainType.Mountain => new Color("47433e"),
+				TerrainType.Tundra => new Color("78806a").Lerp(new Color("989783"), variation),
+				TerrainType.Savannah => new Color("ae883e").Lerp(new Color("cda456"), variation),
+				TerrainType.Desert => new Color("dc984f").Lerp(new Color("eab566"), variation),
 				_ => new Color("60672a").Lerp(new Color("817c34"), variation)
 			};
 			BuildMesh();
@@ -64,7 +67,7 @@ namespace Worldbreaker.UI
 				};
 				AddChild(_forestCenter);
 			}
-			else if (data.Terrain == TerrainType.Grass)
+			else if (_pasture != null)
 			{
 				var grass = GrassMesh.Build(Data, FaceScale, out var shadows);
 				_pasture.SetShaderParameter("shadows", shadows);
@@ -148,9 +151,11 @@ namespace Worldbreaker.UI
 		{
 			bool ice = Data.Terrain == TerrainType.Ice;
 			var mesh = ice ? IceMesh.Build(Data, FaceScale) : BuildFlatFace();
-			if (Data.Terrain == TerrainType.Grass)
+			if (Data.Terrain is TerrainType.Grass or TerrainType.Tundra or TerrainType.Savannah or TerrainType.Desert)
 			{
 				_pasture = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/pasture.gdshader") };
+				_pasture.SetShaderParameter("tundra", Data.Terrain == TerrainType.Tundra);
+				_pasture.SetShaderParameter("desert", Data.Terrain == TerrainType.Desert);
 				SetColor(BaseColor);
 				mesh.SurfaceSetMaterial(0, _pasture);
 			}

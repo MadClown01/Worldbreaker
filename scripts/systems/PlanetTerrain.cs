@@ -12,6 +12,8 @@ internal static class PlanetTerrain
 	private static readonly int[] CityTileIds = [28, 43, 62];
 	private static readonly int[] PineForestIds = [3, 39, 61, 87];
 	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
+	private static readonly float DesertRadiusCosine = Mathf.Cos(Mathf.DegToRad(29f));
+	private static readonly float DesertLatitudeLimit = Mathf.Sin(Mathf.DegToRad(20f));
 
 	public static void Assign(IReadOnlyList<Tile> tiles, Vector3 startingDirection, params Tile[] openingTiles)
 	{
@@ -54,6 +56,28 @@ internal static class PlanetTerrain
 
 		foreach (var tile in tiles)
 			tile.HasPineForest = tile.Terrain == TerrainType.Grass && PineForestIds.Contains(tile.Id);
+
+		AssignBiomes(tiles, continentCenter);
+	}
+
+	private static void AssignBiomes(IReadOnlyList<Tile> tiles, Vector3 continentCenter)
+	{
+		var openLand = tiles.Where(tile => tile.Terrain == TerrainType.Grass && !tile.HasPineForest);
+		foreach (var tile in openLand)
+		{
+			if (tile.NeighborIds.Any(id => tiles[id].Terrain == TerrainType.Ice))
+				tile.Terrain = TerrainType.Tundra;
+			else if (Mathf.Abs(tile.SurfaceNormal.Y) < DesertLatitudeLimit
+				&& tile.SurfaceNormal.Dot(continentCenter) > DesertRadiusCosine)
+				tile.Terrain = TerrainType.Desert;
+		}
+
+		// Re-evaluate the remaining grass only after the entire desert is known.
+		foreach (var tile in openLand)
+		{
+			if (tile.NeighborIds.Any(id => tiles[id].Terrain == TerrainType.Desert))
+				tile.Terrain = TerrainType.Savannah;
+		}
 	}
 
 	private static float Elevation(Vector3 normal, Vector3 continentCenter) =>
