@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using Worldbreaker.Systems;
 using TileModel = Worldbreaker.Systems.Tile;
@@ -12,7 +13,7 @@ namespace Worldbreaker.UI
 		public TileModel Data { get; private set; }
 		public Color BaseColor { get; private set; }
 
-		internal const float FaceScale = 0.965f;
+		internal const float FaceScale = 0.987f;
 		private StandardMaterial3D _material;
 		private ShaderMaterial _pasture;
 		private MeshInstance3D _forestCenter;
@@ -22,7 +23,9 @@ namespace Worldbreaker.UI
 		private MeshInstance3D _cityPaving;
 		private StandardMaterial3D _cityOutline;
 
-		public void Setup(TileModel data, Vector3 sunlight = default)
+		public void Setup(TileModel data, Vector3 sunlight = default) => Setup(data, sunlight, null);
+
+		internal void Setup(TileModel data, Vector3 sunlight, IReadOnlyDictionary<Vector3, BiomeSurface> corners)
 		{
 			Data = data;
 			float variation = (data.Id * 7 % 13) / 12f;
@@ -32,18 +35,16 @@ namespace Worldbreaker.UI
 				TerrainType.Ice => Colors.White,
 				TerrainType.Ocean => new Color(0.065f, 0.24f, 0.41f).Lerp(new Color(0.10f, 0.35f, 0.50f), variation),
 				TerrainType.Mountain => new Color("47433e"),
-				TerrainType.Tundra => new Color("78806a").Lerp(new Color("989783"), variation),
-				TerrainType.Savannah => new Color("ae883e").Lerp(new Color("cda456"), variation),
-				TerrainType.Desert => new Color("dc984f").Lerp(new Color("eab566"), variation),
-				_ => new Color("60672a").Lerp(new Color("817c34"), variation)
+				_ => BiomeSurface.For(data.Terrain).Ground.LinearToSrgb()
 			};
-			BuildMesh();
+			BuildMesh(corners);
 			BuildCollision(data.SurfaceNormal);
 
 			if (data.HasPineForest)
 			{
 				var forest = PineForestMesh.Build(data, FaceScale, sunlight);
 				_pasture.SetShaderParameter("shadow_axis", forest.Axis);
+				_pasture.SetShaderParameter("shadow_across", data.SurfaceNormal.Cross(forest.Axis));
 				_pasture.SetShaderParameter("shadows", forest.Shadows);
 				_forestShadowCount = forest.Shadows.Length;
 				_pasture.SetShaderParameter("shadow_count", _forestShadowCount);
@@ -147,15 +148,13 @@ namespace Worldbreaker.UI
 				_cityPaving.MaterialOverride = color == BaseColor ? null : _material;
 		}
 
-		private void BuildMesh()
+		private void BuildMesh(IReadOnlyDictionary<Vector3, BiomeSurface> corners)
 		{
 			bool ice = Data.Terrain == TerrainType.Ice;
-			var mesh = ice ? IceMesh.Build(Data, FaceScale) : BuildFlatFace();
+			var mesh = ice ? IceMesh.Build(Data, FaceScale, corners) : BuildFlatFace(corners);
 			if (Data.Terrain is TerrainType.Grass or TerrainType.Tundra or TerrainType.Savannah or TerrainType.Desert)
 			{
 				_pasture = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/pasture.gdshader") };
-				_pasture.SetShaderParameter("tundra", Data.Terrain == TerrainType.Tundra);
-				_pasture.SetShaderParameter("desert", Data.Terrain == TerrainType.Desert);
 				SetColor(BaseColor);
 				mesh.SurfaceSetMaterial(0, _pasture);
 			}
@@ -171,34 +170,37 @@ namespace Worldbreaker.UI
 			GetNode<MeshInstance3D>("MeshInstance3D").Mesh = mesh;
 		}
 
-		private ArrayMesh BuildFlatFace()
+		private ArrayMesh BuildFlatFace(IReadOnlyDictionary<Vector3, BiomeSurface> corners)
 		{
 			var vertices = Data.Vertices;
 			var center = Data.Center;
 			int n = vertices.Count;
 
-			var positions = new System.Collections.Generic.List<Vector3>();
-			var normals = new System.Collections.Generic.List<Vector3>();
-			var normalDir = Data.SurfaceNormal;
-
+			var surface = BiomeSurface.For(Data.Terrain);
+			using var builder = new SurfaceTool();
+			builder.Begin(Mesh.PrimitiveType.Triangles);
+			AddPoint(center, surface);
 			for (int i = 0; i < n; i++)
 			{
-				positions.Add(center);
-				positions.Add(center.Lerp(vertices[i], FaceScale));
-				positions.Add(center.Lerp(vertices[(i + 1) % n], FaceScale));
-				normals.Add(normalDir);
-				normals.Add(normalDir);
-				normals.Add(normalDir);
+				var point = vertices[i];
+				var edge = surface != default && corners != null ? corners[point] : surface;
+				AddPoint(center.Lerp(point, FaceScale), edge);
+				builder.AddIndex(0);
+				builder.AddIndex(i + 1);
+				builder.AddIndex((i + 1) % n + 1);
 			}
+			return builder.Commit();
 
-			var arrays = new Godot.Collections.Array();
-			arrays.Resize((int)Mesh.ArrayType.Max);
-			arrays[(int)Mesh.ArrayType.Vertex] = positions.ToArray();
-			arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-
-			var mesh = new ArrayMesh();
-			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-			return mesh;
+			void AddPoint(Vector3 position, BiomeSurface sample)
+			{
+				builder.SetNormal(sample.Normal == Vector3.Zero ? Data.SurfaceNormal : sample.Normal.Normalized());
+				if (sample != default)
+				{
+					builder.SetColor(sample.Ground);
+					builder.SetUV(sample.Cover);
+				}
+				builder.AddVertex(position);
+			}
 		}
 
 		private void BuildCollision(Vector3 normal)

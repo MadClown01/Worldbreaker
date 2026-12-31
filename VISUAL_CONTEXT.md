@@ -18,13 +18,18 @@ The central image is the beauty of the weapon and the ugliness of what it does. 
 
 - **Faction symmetry.** Invaders and rebels share the same military designs, materials and movement. Distinguish them through markings and colour. Convey the imbalance of power through the scale of orbital weapons against the world below.
 - **Overhead view.** The battle camera looks down onto the globe. Judge ground models from above at gameplay zoom first. Players should be able to identify the unit, its facing and its faction from the silhouette and upper surfaces.
-- **Tile coverage.** Fill every hexagon and pentagon to the same [face scale](Tile.cs), currently 96.5% of the distance from the centre to each corner. Keep terrain relief inside that outline. At gameplay zoom, check that gaps stay even across terrain transitions and around both poles.
+- **Tile coverage.** Fill every hexagon and pentagon to the same [face scale](Tile.cs), currently 98.7% of the distance from the centre to each corner. Keep terrain relief inside that outline. At gameplay zoom, check that gaps stay even across terrain transitions and around both poles.
 - **Tanks and artillery.** Mix low, sleek armour with tall siege machines.
 - **Tone.** Aim for 80% serious military design and 20% absurdity.
 
 ### Frontier terrain
 
 Follow the approved [biome transitions](concept-art/approved/terrain-biome-transitions.png). Tundra carries patches of snow over sage ground beside the ice caps. Savannah thins the pasture tufts and warms the grass to gold around the desert. Keep the ochre dune ripples low and scatter sandstone near the edges.
+
+- **Visual hierarchy.** Give units and selection, targeting and movement highlights priority over terrain decoration.
+- **Biome continuity.** Use continuous planet-space noise and shared edge colours to soften seams between decorative biomes. Keep ground colours muted, including beneath pines.
+- **Terrain distinction.** Preserve clear coastlines and distinct mountain and city silhouettes so players can recognise obstacles and objectives at a glance.
+- **Visual validation.** Review new terrain in the [Terrain Gallery](scenes/TerrainGallery.tscn) alongside neighbouring biomes, then check the planet at gameplay zoom with units and tactical highlights visible.
 
 Use [The Foundry Basin](concept-art/approved/planet-foundry-basin.png) as the approved landscape reference for the frontier world. Broad grasslands, dark clusters of trees and stepped cliffs frame the river and isolated industrial settlements.
 

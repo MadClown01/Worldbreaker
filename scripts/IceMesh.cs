@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using TileModel = Worldbreaker.Systems.Tile;
 
@@ -13,7 +14,8 @@ internal static class IceMesh
 	private static readonly Color Snow = new Color("a9b5b9").SrgbToLinear();
 	private static readonly Color Fracture = new Color("354f63").SrgbToLinear();
 
-	public static ArrayMesh Build(TileModel tile, float faceScale)
+	public static ArrayMesh Build(TileModel tile, float faceScale,
+		IReadOnlyDictionary<Vector3, BiomeSurface> corners = null)
 	{
 		using var random = new RandomNumberGenerator { Seed = 421UL + (ulong)tile.Id };
 		using var wind = new FastNoiseLite { Frequency = 1.6f, FractalOctaves = 3 };
@@ -55,6 +57,14 @@ internal static class IceMesh
 				var color = SnowCover(wind, ground);
 				if (offset == 0)
 					color = color.Lerp(Fracture, cut);
+				if (corners != null && radius > 0.55f)
+				{
+					var left = corners[tile.Vertices[side]];
+					var right = corners[tile.Vertices[(side + 1) % sides]];
+					float thaw = 1f - Mathf.Lerp(left.Cover.X, right.Cover.X, t);
+					var rim = left.Ground.Lerp(right.Ground, t);
+					color = color.Lerp(rim, slope * Mathf.Min(1f, 2f * thaw));
+				}
 
 				// Keep the centre level and meet the inset tile outline exactly.
 				var flat = tile.Center + (ground - tile.Center).Slide(up);

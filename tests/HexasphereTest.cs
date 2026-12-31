@@ -101,7 +101,7 @@ public class HexasphereTest
 	public void MountainFacesPointOutwardAndStayBelowBombardment(bool pentagon)
 	{
 		var tile = Hexasphere.Create(3, 6f).First(tile => tile.IsPentagon == pentagon);
-		using var mesh = UI.MountainMesh.Build(tile, 0.965f);
+		using var mesh = UI.MountainMesh.Build(tile, UI.Tile.FaceScale);
 		var faces = mesh.GetFaces();
 		AssertBool(faces.Length > 0 && faces.Length <= 3 * 1536).IsTrue();
 		float summit = faces.Max(point => (point - tile.Center).Dot(tile.SurfaceNormal));
@@ -119,7 +119,7 @@ public class HexasphereTest
 	public void MountainHasOneDominantSummitAboveWideFoothills(int id)
 	{
 		var tile = Hexasphere.Create(3, 6f)[id];
-		using var mesh = UI.MountainMesh.Build(tile, 0.965f);
+		using var mesh = UI.MountainMesh.Build(tile, UI.Tile.FaceScale);
 		var up = tile.SurfaceNormal;
 		var offsets = mesh.GetFaces().Distinct().Select(point => point - tile.Center).ToArray();
 		var summit = offsets.MaxBy(offset => offset.Dot(up));
@@ -251,6 +251,68 @@ public class HexasphereTest
 		{
 			AssertBool(tile.IsPassable).IsTrue();
 			AssertBool(tile.NeighborIds.All(id => tiles[id].IsPassable)).IsTrue();
+		}
+	}
+
+	[TestCase]
+	public void ForestAndSavannahShareGroundButTacticalTerrainDoesNotContribute()
+	{
+		var tiles = Hexasphere.Create(3, 6f);
+		var forest = tiles.First(tile => tile.IsPentagon);
+		forest.HasPineForest = true;
+		var point = forest.Vertices[0];
+		var adjacent = tiles.Where(tile => tile != forest && tile.Vertices.Contains(point)).ToArray();
+		adjacent[0].Terrain = TerrainType.Savannah;
+		var grass = UI.BiomeSurface.For(TerrainType.Grass);
+		var dry = UI.BiomeSurface.For(TerrainType.Savannah);
+		foreach (var terrain in new[] { TerrainType.City, TerrainType.Mountain, TerrainType.Ocean })
+		{
+			adjacent[1].Terrain = terrain;
+			var shared = UI.BiomeSurface.SharedCorners(tiles)[point];
+			AssertBool(shared.Ground.IsEqualApprox(grass.Ground.Lerp(dry.Ground, 0.5f))).IsTrue();
+			AssertBool(shared.Normal.IsEqualApprox(forest.SurfaceNormal + adjacent[0].SurfaceNormal)).IsTrue();
+		}
+	}
+
+	[TestCase]
+	public void TransitionStripSharesGroundAndCoverAcrossEachPastureEdge()
+	{
+		var gallery = GD.Load<PackedScene>("res://scenes/TerrainGallery.tscn").Instantiate<UI.TerrainGallery>();
+		try
+		{
+			gallery.BuildSamples();
+			var strip = gallery.GetNode<Node3D>("BiomeTransitions").GetChildren().OfType<UI.Tile>().ToArray();
+			TerrainType[] expected =
+				[TerrainType.Ice, TerrainType.Tundra, TerrainType.Grass, TerrainType.Savannah, TerrainType.Desert];
+			AssertBool(strip.Select(view => view.Data.Terrain).SequenceEqual(expected)).IsTrue();
+			for (int i = 1; i < strip.Length; i++)
+			{
+				var left = strip[i - 1].Data;
+				var right = strip[i].Data;
+				var edge = left.Vertices.Intersect(right.Vertices).ToArray();
+				AssertInt(edge.Length).IsEqual(2);
+				var a = UI.BiomeSurface.For(left.Terrain);
+				var b = UI.BiomeSurface.For(right.Terrain);
+				foreach (var view in new[] { strip[i - 1], strip[i] })
+				{
+					if (view.Data.Terrain == TerrainType.Ice)
+						continue; // Ice keeps its own snow UVs and subdivided mesh.
+					using var arrays = view.GetNode<MeshInstance3D>("MeshInstance3D").Mesh.SurfaceGetArrays(0);
+					var colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+					var cover = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+					foreach (var point in edge)
+					{
+						int index = view.Data.Vertices.IndexOf(point) + 1;
+						AssertBool(cover[index].IsEqualApprox(a.Cover.Lerp(b.Cover, 0.5f))).IsTrue();
+						var delta = colors[index] - a.Ground.Lerp(b.Ground, 0.5f);
+						AssertBool(new Vector3(delta.R, delta.G, delta.B).Length() < 0.008f).IsTrue();
+					}
+				}
+			}
+		}
+		finally
+		{
+			gallery.Free();
 		}
 	}
 

@@ -31,7 +31,7 @@ public partial class TerrainGallery : Node3D
 		var hexagon = tiles.First(tile => !tile.IsPentagon);
 		var pentagon = tiles.First(tile => tile.IsPentagon);
 		var terrains = Enum.GetValues<TerrainType>();
-		_height = Mathf.CeilToInt((terrains.Length + 1f) / Columns) * RowHeight;
+		_height = (Mathf.CeilToInt((terrains.Length + 1f) / Columns) + 1) * RowHeight;
 		int index = 0;
 		foreach (var terrain in terrains)
 		{
@@ -39,20 +39,14 @@ public partial class TerrainGallery : Node3D
 			if (terrain == TerrainType.Grass)
 				AddPair(terrain, "Pine forest", true);
 		}
+		AddTransitionStrip(prefab, sunlight);
 
 		void AddPair(TerrainType terrain, string label, bool forest = false)
 		{
 			float x = (index % Columns - (Columns - 1) / 2f) * ColumnWidth;
 			float y = _height / 2 - (index / Columns + 0.5f) * RowHeight + 0.28f;
 			index++;
-			AddChild(new Label3D
-			{
-				Text = label,
-				Position = new Vector3(x, y - 1.66f, 0),
-				FontSize = 64,
-				PixelSize = 0.005f,
-				OutlineSize = 0
-			});
+			AddLabel(label, x, y);
 			AddSample(hexagon, x - 1.44f);
 			if (terrain != TerrainType.City)
 				AddSample(pentagon, x + 1.44f);
@@ -75,6 +69,60 @@ public partial class TerrainGallery : Node3D
 				}, rotation.Inverse() * sunlight);
 			}
 		}
+	}
+
+	private void AddTransitionStrip(PackedScene prefab, Vector3 sunlight)
+	{
+		TerrainType[] sequence =
+			[TerrainType.Ice, TerrainType.Tundra, TerrainType.Grass, TerrainType.Savannah, TerrainType.Desert];
+		const float halfWidth = 1.125f;
+		const float halfSide = 0.65f;
+		float y = -_height / 2 + RowHeight / 2 + 0.28f;
+		var rotation = new Basis(Vector3.Right, Mathf.Pi / 2);
+		var strip = new Node3D
+		{
+			Name = "BiomeTransitions",
+			Transform = new Transform3D(rotation, new Vector3(-(sequence.Length - 1) * halfWidth, y, -6f))
+		};
+		AddChild(strip);
+		var tiles = new TileModel[sequence.Length];
+		// Start at the north pole so the ice mesh retains its radial normals.
+		for (int i = 0; i < sequence.Length; i++)
+		{
+			float x = i * 2 * halfWidth;
+			tiles[i] = new TileModel
+			{
+				Id = i,
+				Terrain = sequence[i],
+				Center = new Vector3(x, 6, 0),
+				Vertices =
+				[
+					new(x, 6, -2 * halfSide), new(x + halfWidth, 6, -halfSide),
+					new(x + halfWidth, 6, halfSide), new(x, 6, 2 * halfSide),
+					new(x - halfWidth, 6, halfSide), new(x - halfWidth, 6, -halfSide)
+				]
+			};
+		}
+		var corners = BiomeSurface.SharedCorners(tiles);
+		foreach (var tile in tiles)
+		{
+			var view = prefab.Instantiate<Tile>();
+			strip.AddChild(view);
+			view.Setup(tile, rotation.Inverse() * sunlight, corners);
+		}
+		AddLabel("Biome transitions", 0, y);
+	}
+
+	private void AddLabel(string text, float x, float y)
+	{
+		AddChild(new Label3D
+		{
+			Text = text,
+			Position = new Vector3(x, y - 1.66f, 0),
+			FontSize = 64,
+			PixelSize = 0.005f,
+			OutlineSize = 0
+		});
 	}
 
 	private void FitCamera()

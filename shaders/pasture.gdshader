@@ -2,23 +2,22 @@ shader_type spatial;
 
 uniform vec4 tint : source_color;
 uniform bool highlighted;
-uniform bool tundra;
-uniform bool desert;
 // Grass stores XYZ centres. Pines store planar XY centres and projected length in Z.
 // Both store inverse squared radius in W.
 uniform vec4 shadows[84];
 uniform int shadow_count = 0;
 uniform vec3 shadow_axis = vec3(0.0);
+uniform vec3 shadow_across = vec3(0.0);
 varying vec3 position;
-varying vec2 field;
+varying vec3 field;
 
 void vertex() {
 	position = VERTEX;
 	if (shadow_axis != vec3(0.0)) {
-		position.xy = vec2(dot(VERTEX, shadow_axis), dot(VERTEX, cross(NORMAL, shadow_axis)));
+		position.xy = vec2(dot(VERTEX, shadow_axis), dot(VERTEX, shadow_across));
 	}
-	vec3 wind = normalize(cross(vec3(0.35, 1.0, 0.1), NORMAL));
-	field = vec2(dot(VERTEX, wind), dot(VERTEX, cross(NORMAL, wind))) + NORMAL.xy * 17.0;
+	// All ground meshes use planet coordinates, independent of face orientation.
+	field = vec3(VERTEX.x + VERTEX.z * 0.35, VERTEX.z - VERTEX.x * 0.35, VERTEX.y);
 }
 
 float hash(vec2 p) {
@@ -32,6 +31,12 @@ float noise2d(vec2 p) {
 	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
 	return mix(mix(hash(cell), hash(cell + vec2(1, 0)), f.x),
 		mix(hash(cell + vec2(0, 1)), hash(cell + vec2(1, 1)), f.x), f.y);
+}
+
+float ground_noise(vec3 p) {
+	vec2 step_offset = vec2(37.0, 17.0);
+	vec2 slice = p.xy + floor(p.z) * step_offset;
+	return mix(noise2d(slice), noise2d(slice + step_offset), smoothstep(0.0, 1.0, fract(p.z)));
 }
 
 float forest_shade(vec2 point) {
@@ -52,22 +57,24 @@ float forest_shade(vec2 point) {
 }
 
 void fragment() {
-	float meadow = noise2d(field * vec2(1.6, 3.2));
-	vec2 brush = field + vec2(0.0, meadow * 0.075);
-	float streaks = noise2d(brush * vec2(7.0, 36.0));
-	float grain = noise2d(brush * vec2(21.0, 118.0));
+	float meadow = ground_noise(field * vec3(1.6, 3.2, 2.4));
+	vec3 brush = field + vec3(0.0, meadow * 0.075, 0.0);
+	float streaks = ground_noise(brush * vec3(7.0, 36.0, 18.0));
+	float grain = ground_noise(brush * vec3(21.0, 118.0, 59.0));
 	float detail = (grain - 0.5) * (1.0 - smoothstep(0.5, 1.6, fwidth(brush.y) * 118.0));
 	float straw = smoothstep(0.48, 0.98, meadow * 0.75 + streaks * 0.25 + detail * 0.25);
-	vec3 grass = mix(tint.rgb, vec3(0.61, 0.37, 0.085), highlighted ? 0.0 : straw * 0.6);
-	if (tundra && !highlighted) {
-		float snow = smoothstep(0.56, 0.7, meadow * 0.72 + streaks * 0.28 + detail * 0.16);
-		grass = mix(tint.rgb, vec3(0.68, 0.76, 0.82), snow);
-	}
-	if (desert && !highlighted) {
+	vec3 grass = tint.rgb;
+	if (!highlighted) {
+		// UV interpolates snow and dune coverage from the centre to shared corners.
+		float drift = (meadow - 0.5) * 0.65 + (streaks - 0.5) * 0.28 + detail * 0.15;
+		float sand = smoothstep(0.08, 0.92, UV.y + drift * UV.y * (1.0 - UV.y) * 3.0);
+		float snow = smoothstep(0.34, 0.56, UV.x + drift * min(1.0, UV.x * 5.0));
+		grass = mix(COLOR.rgb, vec3(0.40, 0.31, 0.13), straw * 0.35 * (1.0 - sand));
+		grass = mix(grass, vec3(0.32, 0.39, 0.44), snow);
 		// Offset the sunlit slope from the narrow lee shadow of each dune.
-		float phase = brush.y * 17.0 + 1.8 * sin(field.x * 2.8) + meadow * 3.0;
+		float phase = brush.y * 17.0 + field.z * 8.0 + 1.8 * sin(field.x * 2.8) + meadow * 3.0;
 		float dunes = sin(phase) - 0.45 * sin(phase * 2.0);
-		grass = tint.rgb * (1.0 + dunes * 0.16);
+		grass *= 1.0 + dunes * 0.14 * sand;
 	}
 	float light;
 	if (shadow_axis != vec3(0.0)) {
@@ -80,6 +87,6 @@ void fragment() {
 		}
 		light = 1.0 - 0.6 * shade * shade;
 	}
-	ALBEDO = grass * (0.62 + meadow * 0.45 + streaks * 0.31 + detail * 0.68) * light;
+	ALBEDO = grass * (0.75 + meadow * 0.30 + streaks * 0.20 + detail * 0.48) * light;
 	ROUGHNESS = 0.95;
 }
