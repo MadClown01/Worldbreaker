@@ -503,3 +503,52 @@ custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Restart"
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 3
+visible = false
+
+[node name="Backdrop" type="ColorRect" parent="PauseMenu"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.01, 0.02, 0.04, 0.72)
+
+[node name="Center" type="CenterContainer" parent="PauseMenu/Backdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Page" type="PanelContainer" parent="PauseMenu/Backdrop/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_report")
+
+[node name="Details" type="VBoxContainer" parent="PauseMenu/Backdrop/Center/Page"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Header" type="Label" parent="PauseMenu/Backdrop/Center/Page/Details"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.89, 0.72, 0.43, 1)
+theme_override_font_sizes/font_size = 22
+text = "BATTLE PAUSED"
+horizontal_alignment = 1
+
+[node name="Resume" type="Button" parent="PauseMenu/Backdrop/Center/Page/Details"]
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Resume"
+
+[node name="Restart" type="Button" parent="PauseMenu/Backdrop/Center/Page/Details"]
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Restart"

@@ -15,6 +15,41 @@ public class BattleSelectionTest
 {
 	[TestCase(true)]
 	[TestCase(false)]
+	public async Task EscapePausesAndResumesBattle(bool deployed) => await WithBattle(async scene =>
+	{
+		var menu = scene.GetNode<CanvasLayer>("PauseMenu");
+		var buttons = menu.GetNode<VBoxContainer>("Backdrop/Center/Page/Details");
+		var resume = buttons.GetNode<Button>("Resume");
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var tree = scene.GetTree();
+		using var escape = new InputEventKey { Keycode = Key.Escape, Pressed = true };
+		if (deployed)
+		{
+			var strike = scene.GetNode<Button>("BattleHud/FleetAbilities/Abilities/BombardmentButton");
+			strike.ButtonPressed = true;
+			scene.GetViewport().PushInput(escape, true);
+			AssertBool(strike.ButtonPressed || menu.Visible).IsFalse();
+		}
+
+		scene.GetViewport().PushInput(escape, true);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		AssertBool(menu.Visible && resume.HasFocus()).IsTrue();
+		AssertBool(buttons.GetNode<Button>("Restart").IsVisibleInTree()).IsTrue();
+		AssertBool(camera.CanProcess() || scene.CanProcess()).IsFalse();
+		AssertBool(resume.CanProcess()).IsTrue();
+
+		if (deployed)
+			resume.EmitSignal(BaseButton.SignalName.Pressed);
+		else
+			scene.GetViewport().PushInput(escape, true);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		AssertBool(menu.Visible).IsFalse();
+		AssertBool(camera.CanProcess() && scene.CanProcess()).IsTrue();
+		AssertBool(scene.GetNode<Control>("BattleHud/LandingPanel").Visible).IsEqual(!deployed);
+	}, autoDeploy: deployed);
+
+	[TestCase(true)]
+	[TestCase(false)]
 	public async Task ActionReportShowsOutcomeAndLosses(bool defeated) => await WithBattle(async scene =>
 	{
 		var report = scene.GetNode<CanvasLayer>("ActionReport");

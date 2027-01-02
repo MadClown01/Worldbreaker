@@ -146,7 +146,7 @@ public partial class BattleCamera : Camera3D
 
 	public override void _Notification(int what)
 	{
-		if (what == NotificationApplicationFocusOut)
+		if (what == NotificationApplicationFocusOut || what == NotificationDisabled)
 		{
 			_heldButton = null;
 			_dragVelocity = Vector2.Zero;

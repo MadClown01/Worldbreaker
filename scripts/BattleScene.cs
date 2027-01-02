@@ -75,6 +75,8 @@ public partial class BattleScene : Node3D
 	private Node3D _generator;
 	private UnitBadge _generatorBadge;
 	private Control _landingPanel;
+	private CanvasLayer _pauseMenu;
+	private Button _resumeButton;
 	private Button _deployButton;
 	private Button _siteButton;
 	private HBoxContainer _deploymentSites;
@@ -182,6 +184,12 @@ public partial class BattleScene : Node3D
 		_bombardmentButton.Toggled += OnBombardmentToggled;
 		_shotAudio = GetNode<AudioStreamPlayer>("ShotAudio");
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
+		_pauseMenu = GetNode<CanvasLayer>("PauseMenu");
+		var menu = _pauseMenu.GetNode<VBoxContainer>("Backdrop/Center/Page/Details");
+		_resumeButton = menu.GetNode<Button>("Resume");
+		_resumeButton.Shortcut = new Shortcut { Events = [new InputEventKey { Keycode = Key.Escape }] };
+		_resumeButton.Pressed += ResumeBattle;
+		menu.GetNode<Button>("Restart").Pressed += RestartBattle;
 		GetNode<Button>("ActionReport/Backdrop/Center/Page/Details/Restart").Pressed += RestartBattle;
 		_endTurnButton.Pressed += OnTurnButtonPressed;
 		_waitButton.Pressed += OnWaitPressed;
@@ -251,6 +259,25 @@ public partial class BattleScene : Node3D
 
 	public override void _Input(InputEvent @event)
 	{
+		if (@event.IsActionPressed("ui_cancel"))
+		{
+			GetViewport().SetInputAsHandled();
+			if (!_firefight.IsEnemyTurn && (_targetingBombardment || _inspection != Inspection.None))
+			{
+				_targetingBombardment = false;
+				_firefight.DeselectFriendly();
+				_inspection = Inspection.None;
+				Refresh();
+				return;
+			}
+
+			_clickRays.Clear();
+			ProcessMode = ProcessModeEnum.Disabled;
+			_pauseMenu.Show();
+			_resumeButton.GrabFocus();
+			return;
+		}
+
 		if (@event is InputEventMouse mouse)
 			_pointerPosition = mouse.Position;
 
@@ -454,14 +481,7 @@ public partial class BattleScene : Node3D
 		if (_firefight.LandingZone is null)
 			return;
 
-		if (@event.IsActionPressed("ui_cancel"))
-		{
-			_targetingBombardment = false;
-			_firefight.DeselectFriendly();
-			_inspection = Inspection.None;
-			Refresh();
-		}
-		else if (@event.IsActionPressed("fleet_unlimited"))
+		if (@event.IsActionPressed("fleet_unlimited"))
 		{
 			_firefight.EnableUnlimitedFleetAbilities();
 			Refresh();
@@ -1247,6 +1267,12 @@ public partial class BattleScene : Node3D
 			$"Fleet units lost    {battle.FriendlyUnits.Count(unit => !unit.IsAlive)}      /      Rebel units lost    {battle.EnemyUnits.Count(unit => !unit.IsAlive)}";
 		report.Show();
 		details.GetNode<Button>("Restart").GrabFocus();
+	}
+
+	private void ResumeBattle()
+	{
+		_pauseMenu.Hide();
+		ProcessMode = ProcessModeEnum.Inherit;
 	}
 
 	private void RestartBattle()

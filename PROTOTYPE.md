@@ -5,6 +5,7 @@ Current rules and controls for a single invasion. See [game design](GAME_DESIGN.
 ## Battlefield and camera
 
 - Select a tile inside a cyan perimeter, at least two steps from each enemy city. White outlines the valid tile under the pointer. A gold outline and beacon mark your selection. Check the translucent starting formation, then click Deploy or press Enter to land.
+- Press Esc to pause during landing or battle. If targeting or inspecting on your turn, Esc cancels that first. Press Esc again or choose Resume to continue. Restart returns to landing selection and discards the current battle.
 - Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
 - Hold E or middle-drag down to increase tilt to 75°. Hold Q or middle-drag up to reduce tilt. Backspace restores the top-down view at the same location and zoom.
 - Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
