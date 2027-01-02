@@ -11,6 +11,7 @@ public partial class UnitNameCatalog : Resource
 	[Export] public string LineInfantry { get; set; }
 	[Export] public string FieldGun { get; set; }
 	[Export] public string MediumTank { get; set; }
+	[Export] public string Kestrel { get; set; }
 	[Export] public string Militia { get; set; }
 	[Export] public string Base { get; set; }
 
@@ -20,6 +21,7 @@ public partial class UnitNameCatalog : Resource
 		Firefight.UnitKind.LineInfantry => LineInfantry,
 		Firefight.UnitKind.FieldGun => FieldGun,
 		Firefight.UnitKind.MediumTank => MediumTank,
+		Firefight.UnitKind.Kestrel => Kestrel,
 		Firefight.UnitKind.Militia => Militia,
 		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
 	};

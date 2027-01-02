@@ -7,7 +7,7 @@ internal sealed class UnitPresenter
 {
 	private const float ModelScale = 0.56f;
 	public const float RifleHeight = 1.41f * ModelScale;
-	public Vector3 Anchor => _tile.ToGlobal(_tile.Data.Center);
+	public Vector3 Anchor => _squad.GlobalPosition;
 
 	// Rear rifles aim between the front soldiers along local +Z.
 	private static readonly Vector3[] Formation =
@@ -19,6 +19,7 @@ internal sealed class UnitPresenter
 	private readonly Node3D[] _soldiers = new Node3D[Formation.Length];
 	public UnitBadge Badge { get; }
 	private readonly Node3D _squad = new() { Name = "InfantrySquad" };
+	private readonly float _altitude;
 	private TileView _tile;
 
 	public UnitPresenter(PackedScene infantry, TileView tile, bool isFriendly, UnitBadge badge)
@@ -50,13 +51,14 @@ internal sealed class UnitPresenter
 		Attach(tile);
 	}
 
-	public UnitPresenter(PackedScene vehicle, TileView tile, string name, Vector3 bounds, UnitBadge badge)
+	public UnitPresenter(PackedScene vehicle, TileView tile, string name, Vector3 bounds, UnitBadge badge, float altitude = 0f)
 	{
+		_altitude = altitude;
 		_tile = tile;
 		_soldiers = [];
 		_squad.Name = name;
 		_squad.AddChild(vehicle.Instantiate<Node3D>());
-		AddHitbox(AddSelectionArea(), new BoxShape3D { Size = bounds }, Vector3.Up * bounds.Y / 2);
+		AddHitbox(AddSelectionArea(), new BoxShape3D { Size = bounds }, altitude > 0 ? Vector3.Zero : Vector3.Up * bounds.Y / 2);
 		Badge = badge;
 		Attach(tile);
 	}
@@ -106,7 +108,7 @@ internal sealed class UnitPresenter
 	{
 		var normal = _tile.Data.SurfaceNormal;
 		var center = _tile.Data.Center;
-		_squad.Position = center;
+		_squad.Position = center + normal * _altitude;
 		for (int i = 0; i < _soldiers.Length; i++)
 		{
 			var offset = Formation[i];

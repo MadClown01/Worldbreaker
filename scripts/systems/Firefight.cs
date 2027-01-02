@@ -21,7 +21,8 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		[UnitKind.Infantry] = 10,
 		[UnitKind.LineInfantry] = 10,
 		[UnitKind.FieldGun] = 30,
-		[UnitKind.MediumTank] = 30
+		[UnitKind.MediumTank] = 30,
+		[UnitKind.Kestrel] = 30
 	};
 
 	private enum Phase { Player, EnemyMoving, EnemyAiming, EnemyRecovering }
@@ -122,7 +123,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	private Tile FindSpawnTile(Base basis)
 	{
 		foreach (int id in basis.Tile.NeighborIds.OrderBy(id => id))
-			if (CanMoveInto(id))
+			if (CanTraverse(id, false) && IsUnoccupied(id))
 				return board[id];
 
 		return null;
@@ -176,7 +177,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		&& (EnemyUnits.Any(enemy => ShotDamageAt(unit, enemy.Tile.Id) > 0)
 			|| ShotDamageAt(unit, EnemyBase.Tile.Id) > 0
 			|| ShieldGenerator is { Hp: > 0 } && ShotDamageAt(unit, ShieldGenerator.Tile.Id) > 0
-			|| FindMovementRoutes(unit.Tile.Id, unit.ActionsRemaining).Keys.Any(CanMoveInto));
+			|| FindMovementRoutes(unit, unit.ActionsRemaining).Keys.Any(IsUnoccupied));
 
 	public bool IsSkipped(Unit unit) => _waitingUnits.Contains(unit.Id);
 
@@ -260,7 +261,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public IReadOnlyDictionary<int, int> GetReachableTiles(out IEnumerable<Tile> movementArea)
 	{
 		var routes = FindMovementRoutes();
-		var destinations = routes.Where(entry => CanMoveInto(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value.Cost);
+		var destinations = routes.Where(entry => IsUnoccupied(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value.Cost);
 		// Include the origin and occupied crossings so the perimeter has no gaps around units.
 		movementArea = destinations.Count == 0 ? [] : routes.Keys.Select(id => board[id]).Append(SelectedUnit.Tile);
 		return destinations;
@@ -275,7 +276,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 	public Movement PreviewMovement(int tileId)
 	{
 		var routes = FindMovementRoutes();
-		if (!CanMoveInto(tileId) || !routes.ContainsKey(tileId))
+		if (!routes.ContainsKey(tileId) || !IsUnoccupied(tileId))
 			return new([], [], 0);
 
 		return PlanMovement(SelectedUnit, tileId, routes);
@@ -340,13 +341,14 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 			return new();
 
 		int origin = SelectedUnit.Tile.Id;
-		var routes = FindMovementRoutes(origin, SelectedUnit.ActionsRemaining);
+		var routes = FindMovementRoutes(SelectedUnit, SelectedUnit.ActionsRemaining);
 		routes.Remove(origin);
 		return routes;
 	}
 
-	private Dictionary<int, (int Cost, int Previous)> FindMovementRoutes(int origin, int budget)
+	private Dictionary<int, (int Cost, int Previous)> FindMovementRoutes(Unit mover, int budget)
 	{
+		int origin = mover.Tile.Id;
 		var routes = new Dictionary<int, (int Cost, int Previous)>();
 		var frontier = new Queue<int>();
 		routes.Add(origin, (0, origin));
@@ -360,7 +362,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 
 			foreach (int neighbor in board[current].NeighborIds)
 			{
-				if (CanTraverse(neighbor) && routes.TryAdd(neighbor, (nextCost, current)))
+				if (CanTraverse(neighbor, mover.Kind == UnitKind.Kestrel) && routes.TryAdd(neighbor, (nextCost, current)))
 					frontier.Enqueue(neighbor);
 			}
 		}
@@ -368,12 +370,11 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		return routes;
 	}
 
-	private bool CanTraverse(int tileId) =>
-		board.TryGetValue(tileId, out var tile) && tile.IsPassable
+	private bool CanTraverse(int tileId, bool flying) =>
+		board.TryGetValue(tileId, out var tile) && (flying || tile.IsPassable)
 		&& tileId != FriendlyBase.Tile.Id && tileId != EnemyBase.Tile.Id && !HasGeneratorAt(tileId);
 
-	private bool CanMoveInto(int tileId) => CanTraverse(tileId)
-		&& !_units.Values.Any(unit => unit.IsAlive && unit.Tile.Id == tileId);
+	private bool IsUnoccupied(int tileId) => !_units.Values.Any(unit => unit.IsAlive && unit.Tile.Id == tileId);
 
 	public void EnableUnlimitedFleetAbilities() => UnlimitedFleetAbilities = true;
 
@@ -452,11 +453,11 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		_enemyShotTarget = null;
 		var enemy = ActingEnemy;
 
-		var routes = FindMovementRoutes(enemy.Tile.Id, enemy.IsGarrison ? 0 : int.MaxValue);
+		var routes = FindMovementRoutes(enemy, enemy.IsGarrison ? 0 : int.MaxValue);
 		var targets = from unit in FriendlyUnits
 					  where unit.IsAlive
 					  from route in routes
-					  where route.Value.Cost == 0 || CanMoveInto(route.Key)
+					  where route.Value.Cost == 0 || IsUnoccupied(route.Key)
 					  where IsInRange(enemy with { Tile = board[route.Key] }, unit.Tile.Id)
 					  orderby route.Value.Cost, unit.Hp, unit.Tile.Id, route.Key
 					  select (Unit: unit, FiringTile: route.Key);
@@ -469,7 +470,7 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		}
 
 		while (routes[destination].Cost > 0
-			&& (routes[destination].Cost > enemy.ActionsRemaining || !CanMoveInto(destination)))
+			&& (routes[destination].Cost > enemy.ActionsRemaining || !IsUnoccupied(destination)))
 			destination = routes[destination].Previous;
 
 		var move = PlanMovement(enemy, destination, routes);
@@ -549,10 +550,15 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		public Base TakeDamage(int damage) => this with { Hp = Math.Max(0, Hp - damage) };
 	}
 
-	public enum UnitKind { Infantry, FieldGun, MediumTank, Militia, LineInfantry }
+	public enum UnitKind { Infantry, FieldGun, MediumTank, Militia, LineInfantry, Kestrel }
 
 	public static int GetUnitMaxHp(UnitKind kind) => kind == UnitKind.MediumTank ? 20 : UnitMaxHp;
-	public static int GetUnitActionsPerTurn(UnitKind kind) => kind == UnitKind.MediumTank ? 3 : ActionsPerTurn;
+	public static int GetUnitActionsPerTurn(UnitKind kind) => kind switch
+	{
+		UnitKind.Kestrel => 4,
+		UnitKind.MediumTank => 3,
+		_ => ActionsPerTurn
+	};
 
 	public sealed record Unit(Tile Tile, bool IsFriendly, int Hp, UnitKind Kind = UnitKind.Infantry, int Id = 0)
 	{
@@ -567,6 +573,6 @@ public sealed class Firefight(Tile friendlyTile, Tile enemyTile, IReadOnlyDictio
 		public bool IsGarrison => !IsFriendly && Kind == UnitKind.LineInfantry && Tile.Terrain == TerrainType.City;
 		public bool CanOverwatch => IsAlive && ActionsRemaining > 0 && ShotTarget is null;
 		public int Damage => Kind is UnitKind.Militia or UnitKind.LineInfantry ? 2 : 3;
-		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.MediumTank or UnitKind.LineInfantry => 2, _ => 1 };
+		public int Range => Kind switch { UnitKind.FieldGun => 3, UnitKind.Kestrel or UnitKind.MediumTank or UnitKind.LineInfantry => 2, _ => 1 };
 	}
 }

@@ -325,9 +325,12 @@ public class BattleSelectionTest
 		var produce = hud.GetNode<Button>($"UnitCard/Details/{button}");
 		var fieldGun = hud.GetNode<Button>("UnitCard/Details/ProduceFieldGunButton");
 		var harrow = hud.GetNode<Button>("UnitCard/Details/ProduceHarrowButton");
+		var kestrel = hud.GetNode<Button>("UnitCard/Details/ProduceKestrelButton");
 		AssertString(produce.Text).IsEqual($"Produce {name} (10 req)");
 		AssertString(fieldGun.Text).IsEqual("Produce Field Gun (30 req)");
 		AssertString(harrow.Text).IsEqual("Produce Harrow (30 req)");
+		AssertString(kestrel.Text).IsEqual("Produce Kestrel (30 req)");
+		AssertBool(kestrel.IsVisibleInTree() && kestrel.Disabled).IsTrue();
 		AssertBool(fieldGun.IsVisibleInTree() && fieldGun.Disabled).IsTrue();
 		AssertBool(harrow.IsVisibleInTree() && harrow.Disabled).IsTrue();
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
@@ -342,6 +345,44 @@ public class BattleSelectionTest
 		var infantrySquads = squads.Where(squad => squad.GetChildren().Any(child => child.SceneFilePath == "res://assets/infantry.glb"));
 		AssertInt(infantrySquads.Count()).IsEqual(6);
 		AssertBool(recruit.Display.Friendly && !recruit.Display.Ready && !recruit.Display.Fired).IsTrue();
+	});
+
+	[TestCase]
+	public async Task ProducingKestrelPlacesSelectableModelAboveTile() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var hud = scene.GetNode<CanvasLayer>("BattleHud");
+		var opening = scene.GetNode<TileView>("Area3D");
+		await ClickTile(camera, opening);
+		var destination = scene.GetChildren().OfType<TileView>().First(tile =>
+			opening.Data.NeighborIds.Contains(tile.Data.Id) && tile.InputRayPickable
+			&& !tile.HasNode("MediumTank") && !tile.HasNode("FieldGun") && !tile.HasNode("FriendlyBase"));
+		await ClickTile(camera, destination, MouseButton.Right);
+
+		var wait = hud.GetNode<Button>("WaitButton");
+		var balance = hud.GetNode<Label>("RequisitionLabel");
+		var tree = scene.GetTree();
+		for (int turn = 0; turn < 2; turn++)
+		{
+			string previous = balance.Text;
+			for (int i = 0; i < 5 && wait.Visible; i++)
+				wait.EmitSignal(BaseButton.SignalName.Pressed);
+			hud.GetNode<Button>("EndTurnButton").EmitSignal(BaseButton.SignalName.Pressed);
+			for (int i = 0; i < 60 && balance.Text == previous; i++)
+				await tree.ToSignal(tree.CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+		}
+
+		var building = scene.FindChild("FriendlyBase", owned: false);
+		await Click(camera, building.GetNode<Node3D>("Roof").GlobalPosition);
+		var produce = hud.GetNode<Button>("UnitCard/Details/ProduceKestrelButton");
+		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
+		produce.EmitSignal(BaseButton.SignalName.Pressed);
+		var aircraft = (Node3D)scene.FindChild("Kestrel", owned: false);
+		var tile = (TileView)aircraft.GetParent();
+		AssertBool((aircraft.Position - tile.Data.Center).Dot(tile.Data.SurfaceNormal) > 1f).IsTrue();
+		AssertBool(aircraft.FindChildren("*", "MeshInstance3D", owned: false).Count > 0).IsTrue();
+		await Click(camera, aircraft.GlobalPosition);
+		AssertString(hud.GetNode<Label>("UnitCard/Details/Title").Text).Contains("Kestrel");
 	});
 
 	[TestCase]

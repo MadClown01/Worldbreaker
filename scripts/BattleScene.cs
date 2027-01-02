@@ -18,6 +18,7 @@ public partial class BattleScene : Node3D
 	[Export] public PackedScene MilitiaScene { get; set; }
 	[Export] public PackedScene FieldGunScene { get; set; }
 	[Export] public PackedScene MediumTankScene { get; set; }
+	[Export] public PackedScene KestrelScene { get; set; }
 	[Export] public UnitNameCatalog UnitNames { get; set; }
 	[Export] public Material OrbitalTrailMaterial { get; set; }
 	[Export] public Material OrbitalShellGlow { get; set; }
@@ -173,6 +174,7 @@ public partial class BattleScene : Node3D
 		BindProductionButton(Firefight.UnitKind.LineInfantry, "Details/ProduceLineInfantryButton");
 		BindProductionButton(Firefight.UnitKind.FieldGun, "Details/ProduceFieldGunButton");
 		BindProductionButton(Firefight.UnitKind.MediumTank, "Details/ProduceHarrowButton");
+		BindProductionButton(Firefight.UnitKind.Kestrel, "Details/ProduceKestrelButton");
 		var abilities = GetNode<Control>("BattleHud/FleetAbilities/Abilities");
 		_fleetPanel = GetNode<PanelContainer>("BattleHud/FleetAbilities");
 		_targetingPanel = (StyleBoxFlat)_fleetPanel.GetThemeStylebox("panel").Duplicate();
@@ -286,6 +288,7 @@ public partial class BattleScene : Node3D
 		{
 			Firefight.UnitKind.FieldGun => new UnitPresenter(FieldGunScene, tile, "FieldGun", new Vector3(1.58f, 1.01f, 1.6f), badge),
 			Firefight.UnitKind.MediumTank => new UnitPresenter(MediumTankScene, tile, "MediumTank", new Vector3(1f, 0.72f, 1.58f), badge),
+			Firefight.UnitKind.Kestrel => new UnitPresenter(KestrelScene, tile, "Kestrel", new Vector3(1.88f, 0.38f, 1.4f), badge, KestrelAltitude),
 			Firefight.UnitKind.Militia => new UnitPresenter(MilitiaScene, tile, unit.IsFriendly, badge),
 			_ => new UnitPresenter(InfantryScene, tile, unit.IsFriendly, badge)
 		};
@@ -577,7 +580,7 @@ public partial class BattleScene : Node3D
 		if (path.Count < 2)
 			return;
 
-		const float height = 0.3f;
+		float height = _firefight.SelectedUnit.Kind == Firefight.UnitKind.Kestrel ? KestrelAltitude : 0.3f;
 		_movementArrow.SurfaceBegin(Mesh.PrimitiveType.Triangles);
 		for (int i = 1; i < path.Count; i++)
 		{
@@ -802,10 +805,13 @@ public partial class BattleScene : Node3D
 			ShowShot(shot.Shooter, shot.Target, mover);
 	}
 
+	private const float KestrelAltitude = 1.25f;
+
 	private static float ShotHeight(Firefight.Unit unit) => unit.Kind switch
 	{
 		Firefight.UnitKind.FieldGun => 0.79f,
 		Firefight.UnitKind.MediumTank => 0.54f,
+		Firefight.UnitKind.Kestrel => KestrelAltitude,
 		_ => UnitPresenter.RifleHeight
 	};
 

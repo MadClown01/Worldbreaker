@@ -398,6 +398,30 @@ public class FirefightTest
 	}
 
 	[TestCase]
+	public void KestrelFliesAcrossOceanAndMountainsButCannotStopOnOccupiedTiles()
+	{
+		var start = new Tile { Id = 2, NeighborIds = { 3, 91 } };
+		var ocean = new Tile { Id = 3, Terrain = TerrainType.Ocean, NeighborIds = { 4 } };
+		var peak = new Tile { Id = 4, Terrain = TerrainType.Mountain, NeighborIds = { 5 } };
+		var coast = new Tile { Id = 5, NeighborIds = { 6, 1 } };
+		var destination = new Tile { Id = 6 };
+		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 }, start, ocean, peak, coast, destination);
+		var kestrel = fight.AddFriendlyUnit(Firefight.UnitKind.Kestrel, start);
+
+		AssertBool(fight.HasOrders(kestrel)).IsTrue();
+		AssertBool(fight.ClickTile(start.Id)).IsTrue();
+		var reachable = fight.GetReachableTiles();
+		AssertInt(reachable.Count).IsEqual(4);
+		AssertInt(reachable[destination.Id]).IsEqual(4);
+		AssertBool(fight.ClickTile(peak.Id)).IsTrue();
+		AssertInt(fight.GetUnit(kestrel.Id).ActionsRemaining).IsEqual(2);
+		AssertBool(fight.ClickTile(peak.Id)).IsTrue();
+		AssertInt(fight.ShotDamageAt(1)).IsEqual(3);
+		AssertBool(fight.ClickTile(1)).IsTrue();
+		AssertInt(fight.Enemy.Hp).IsEqual(7);
+	}
+
+	[TestCase]
 	public void TwoHexMoveCanCrossAnEnemyTileAndSpendsTheTurn()
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 1, 2 } };
@@ -828,9 +852,10 @@ public class FirefightTest
 		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(1);
 	}
 
-	[TestCase(Firefight.UnitKind.FieldGun)]
-	[TestCase(Firefight.UnitKind.MediumTank)]
-	public void SupportProductionRequiresSavedRequisition(Firefight.UnitKind kind)
+	[TestCase(Firefight.UnitKind.FieldGun, 2)]
+	[TestCase(Firefight.UnitKind.MediumTank, 3)]
+	[TestCase(Firefight.UnitKind.Kestrel, 4)]
+	public void SupportProductionRequiresSavedRequisition(Firefight.UnitKind kind, int actions)
 	{
 		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 }, new Tile { Id = 2 }, new Tile { Id = 3 });
 		fight.FriendlyBase.Tile.NeighborIds.AddRange([2, 3]);
@@ -865,7 +890,7 @@ public class FirefightTest
 		fight.ResolveEnemyAttack();
 		fight.FinishEnemyTurn();
 		AssertInt(fight.GetUnit(reinforcement.Id).Hp).IsEqual(kind == Firefight.UnitKind.MediumTank ? 20 : 10);
-		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(kind == Firefight.UnitKind.MediumTank ? 3 : 2);
+		AssertInt(fight.GetUnit(reinforcement.Id).ActionsRemaining).IsEqual(actions);
 	}
 
 	[TestCase]

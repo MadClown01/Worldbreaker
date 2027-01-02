@@ -94,6 +94,13 @@ Use [04 Bastion × Harrow](concept-art/medium-tank-04-bastion-harrow.png) as the
 - **Materials.** Pick out the edges of satin gunmetal and recess a narrow red visor beneath the brow.
 - **Faction cues.** Carry twin blue invader stripes across the turret roof and side skirts so they read from above.
 
+### Kestrel missile gunship
+
+Use the [approved Kestrel](concept-art/approved/gunship-kestrel.png) as the modelling reference. [Model](assets/kestrel.glb) · [Prefab](prefabs/kestrel.tscn)
+
+- Keep both fan ducts open from above. Flank the pointed nose with two triple missile pods and run twin blue stripes along the spine.
+- Run [build.py](art/kestrel/build.py) in Blender 4.3 to regenerate the [editable model](art/kestrel/Kestrel.blend) and GLB. This overwrites manual edits.
+
 ### Orbital fleet
 
 Use [01 Lancet](concept-art/orbital-01-lancet.png) as the approved reference for hull shape and materials. Move the guns from the belly shown in the concept to the flanks.

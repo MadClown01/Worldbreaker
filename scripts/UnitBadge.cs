@@ -10,6 +10,7 @@ public partial class UnitBadge : Control
 	[Export] public Texture2D Militia { get; set; }
 	[Export] public Texture2D FieldGun { get; set; }
 	[Export] public Texture2D MediumTank { get; set; }
+	[Export] public Texture2D Kestrel { get; set; }
 	[Export] public Texture2D BaseIcon { get; set; }
 
 	private static readonly Color Ink = new("11171e");
@@ -62,6 +63,7 @@ public partial class UnitBadge : Control
 			Firefight.UnitKind.Militia => Militia,
 			Firefight.UnitKind.FieldGun => FieldGun,
 			Firefight.UnitKind.MediumTank => MediumTank,
+			Firefight.UnitKind.Kestrel => Kestrel,
 			_ => Infantry
 		};
 		if (Display.Shield)

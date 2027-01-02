@@ -23,6 +23,7 @@
 [ext_resource type="PackedScene" path="res://prefabs/field_gun.tscn" id="19_field_gun"]
 [ext_resource type="PackedScene" path="res://prefabs/unit_badge.tscn" id="21_badge"]
 [ext_resource type="PackedScene" path="res://prefabs/medium_tank.tscn" id="20_medium_tank"]
+[ext_resource type="PackedScene" path="res://prefabs/kestrel.tscn" id="20_kestrel"]
 [ext_resource type="Resource" path="res://resources/unit_names.tres" id="22_unit_names"]
 
 [sub_resource type="Shader" id="Shader_orbital_trail"]
@@ -137,6 +138,7 @@ InfantryScene = ExtResource("18_infantry")
 MilitiaScene = ExtResource("18_militia")
 FieldGunScene = ExtResource("19_field_gun")
 MediumTankScene = ExtResource("20_medium_tank")
+KestrelScene = ExtResource("20_kestrel")
 UnitNames = ExtResource("22_unit_names")
 OrbitalTrailMaterial = SubResource("ShaderMaterial_orbital_trail")
 OrbitalShellGlow = SubResource("ShaderMaterial_orbital_shell_glow")
@@ -271,6 +273,10 @@ visible = false
 layout_mode = 2
 
 [node name="ProduceHarrowButton" type="Button" parent="BattleHud/UnitCard/Details"]
+visible = false
+layout_mode = 2
+
+[node name="ProduceKestrelButton" type="Button" parent="BattleHud/UnitCard/Details"]
 visible = false
 layout_mode = 2
 
