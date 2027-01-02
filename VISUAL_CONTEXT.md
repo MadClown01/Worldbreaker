@@ -1,6 +1,6 @@
 # Worldbreaker visual context
 
-Visual direction for units, fleets and the battlefield. See [Game pillars](GAME_PILLARS.md) for tone and [Game design](GAME_DESIGN.md) for gameplay and player information.
+Visual direction for units, fleets and the battlefield. See [Game pillars](GAME_PILLARS.md) for tone and [Game design](GAME_DESIGN.md) for gameplay and player information. See [visual selling points](VISUAL_SELLING_POINTS.md) for scenes to capture.
 
 ## Art direction
 

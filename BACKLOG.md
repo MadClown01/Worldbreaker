@@ -1,6 +1,16 @@
 # Backlog
 
-## Immediate proof of concept — two-hex firefight
+## Five-minute smoke test in Godot
+
+Repeat after significant changes and before signing off a milestone.
+
+- [ ] Start a battle and identify friendly and enemy units at normal zoom.
+- [ ] Move one tile and fire. Check AP, the shot indicator and visible enemy HP loss.
+- [ ] Skip another unit, manually reselect it and produce infantry. Check selection and readiness after each action.
+- [ ] End the turn, watch enemy actions and confirm incoming fire reduces friendly HP. Confirm control returns and identify which units can act.
+- [ ] Rotate and zoom the planet. Check that selection stays clear and badges remain readable.
+
+## Completed battlefield setup
 
 - [x] Add a tile scene to the battlefield.
 - [x] Implement mesh construction from a tile's centre and vertices.
@@ -8,8 +18,6 @@
 - [x] Build a spherical board of hexes and pentagons with a working orbit camera.
 - [x] Place one Assault Infantry squad per side on separate hexes.
 - [x] Select the friendly unit and indicate the enemy as a valid target.
-- [ ] Playtest in the Godot editor and confirm that firing at the enemy visibly reduces its HP.
-- [ ] Playtest End Turn and confirm that the enemy's shot lowers friendly HP before control returns.
 
 ## Later work
 
@@ -21,7 +29,6 @@
 ### Opening the invasion
 
 - [ ] Start the invasion with a small expeditionary force at a single landing site.
-- [ ] Play through a full turn cycle and verify that players can identify which units can act.
 
 ### Base and reinforcements
 

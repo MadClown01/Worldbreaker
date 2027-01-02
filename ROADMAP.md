@@ -14,28 +14,21 @@ Replace floating unit text with tactical badges. At normal zoom, players should 
 - [x] Add a full-viewport `UnitBadges` control beneath the existing panels in [BattleHud](scenes/BattleScene.tscn). Keep one badge per live unit ID, including reinforcements. Remove it on death and clear stale hover or inspection references.
 - [x] Have [UnitPresenter](scripts/UnitPresenter.cs) expose the current tile's world-space anchor. Keep model placement, facing and hitboxes intact. Project the anchor with `Camera3D.UnprojectPosition` after camera movement each frame and keep the badge above the model even near the turn heading or top edge.
 - [x] Replace both status-string loops in [BattleScene.Refresh](scripts/BattleScene.cs) with one structured view state derived from [Firefight.Unit](scripts/systems/Firefight.cs). Use kind and side independently. Expose the existing HP and AP limits from the model so bars, diamonds and text share one source.
-- [x] Fill the HP bar proportionally. During player orders, illuminate one diamond per remaining friendly AP. Subdue units without legal orders using `HasOrders`, preserving side and icon contrast. Keep Wait distinct from spending AP. Show a spent-round mark only when `ShotTarget` records a shot.
+- [x] Fill the HP bar proportionally. During player orders, illuminate one diamond per remaining friendly AP. Subdue units without legal orders using `HasOrders`, preserving side and icon contrast. Keep Skip Unit distinct from spending AP. Show a spent-round mark only when `ShotTarget` records a shot.
 - [x] Follow manual selection and automatic cycling with the white outline and existing tile highlight. Clear the active outline on inspection of an enemy or base, Escape and death. Remove the old unit `Label3D` and decouple damage preview positioning from `UnitPresenter.LabelHeight`.
 
 ## 3. Next up — expand regression testing and play through a turn
 
 ### Automated regression tests
 
-- [ ] Review [FirefightTest](tests/FirefightTest.cs) and fill gaps around firing twice, Wait and AP reset, enemy targeting and when reinforcements can act.
+- [ ] Review [FirefightTest](tests/FirefightTest.cs) and fill gaps around firing twice, Skip Unit and AP reset, enemy targeting and when reinforcements can act.
 - [ ] Extend [BattleSelectionTest](tests/BattleSelectionTest.cs) where coverage is missing for inspection clearing orders, badge removal on death and selection after a turn change.
-- [ ] Cover badge state for each unit kind and side, partial HP, Wait, zero AP without firing, firing and turn reset.
+- [ ] Cover badge state for each unit kind and side, partial HP, Skip Unit, zero AP without firing, firing and turn reset.
 - [ ] Run the regression suite. When fixing a reported bug, reproduce it with a failing test first where practical.
 
-### Five-minute smoke test in Godot
+Run the [five-minute smoke test](BACKLOG.md#five-minute-smoke-test-in-godot) after the regression suite.
 
-Repeat after significant changes and before signing off a milestone.
-
-- [ ] Start a battle and identify friendly and enemy units at normal zoom.
-- [ ] Move one tile and fire. Check AP, the shot indicator and visible enemy HP loss.
-- [ ] Wait with another unit, manually reselect it and produce infantry. Check selection and readiness after each action.
-- [ ] End the turn, watch enemy actions and check friendly HP after incoming fire. Confirm control returns and identify which units can act.
-- [ ] Rotate and zoom the planet. Check that selection stays clear and badges remain readable.
-- [ ] Record confirmed firing, retaliation and full-turn results in the existing [backlog](BACKLOG.md) checks.
+Use the [playtesting questions](PLAYTESTING.md) after an uncoached invasion.
 
 ## 4. Make badges work around the globe
 
@@ -61,4 +54,4 @@ Repeat after significant changes and before signing off a milestone.
 
 - [ ] Extend [BattleSelectionTest](tests/BattleSelectionTest.cs) for badge clicks, HUD priority and bombardment. Retain the existing base and combat tests.
 - [ ] In Godot, compare a crowded line at close, normal, far and maximum zoom. Check side recognition in greyscale and verify that no hidden marker intercepts input. At normal zoom, identify wounded units and units with orders before opening a tooltip.
-- [ ] Repeat the smoke test. Update [architecture](ARCHITECTURE.md) for badge ownership and picking. Keep [game design](GAME_DESIGN.md) limited to what players can see and when. Retire this checklist once verified.
+- [ ] Repeat the smoke test. Update [architecture](ARCHITECTURE.md) for badge ownership and picking. Update [prototype controls](PROTOTYPE.md) for badge interactions. Retire the badge checklist once verified.
