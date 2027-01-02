@@ -126,6 +126,17 @@ random_volume_offset_db = 1.8
 streams_count = 1
 stream_0/stream = ExtResource("10_rifles")
 
+[sub_resource type="StyleBoxFlat" id="StyleBox_report"]
+content_margin_left = 36.0
+content_margin_top = 28.0
+content_margin_right = 36.0
+content_margin_bottom = 28.0
+bg_color = Color(0.047, 0.079, 0.115, 0.98)
+border_width_top = 4
+border_color = Color(0.89, 0.72, 0.43, 1)
+shadow_color = Color(0, 0, 0, 0.5)
+shadow_size = 12
+
 [node name="BattleScene" type="Node3D" unique_id=420775610]
 script = ExtResource("2_battle")
 UnitBadgeScene = ExtResource("21_badge")
@@ -431,3 +442,64 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 40)
 disabled = true
 text = "Select a landing zone"
+
+[node name="ActionReport" type="CanvasLayer" parent="."]
+layer = 2
+visible = false
+
+[node name="Backdrop" type="ColorRect" parent="ActionReport"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.01, 0.02, 0.04, 0.72)
+
+[node name="Center" type="CenterContainer" parent="ActionReport/Backdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Page" type="PanelContainer" parent="ActionReport/Backdrop/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_report")
+
+[node name="Details" type="VBoxContainer" parent="ActionReport/Backdrop/Center/Page"]
+custom_minimum_size = Vector2(448, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Header" type="Label" parent="ActionReport/Backdrop/Center/Page/Details"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.89, 0.72, 0.43, 1)
+theme_override_font_sizes/font_size = 14
+text = "FLEET COMMAND     /     AFTER-ACTION REPORT"
+horizontal_alignment = 1
+
+[node name="Result" type="Label" parent="ActionReport/Backdrop/Center/Page/Details"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
+horizontal_alignment = 1
+
+[node name="Dispatch" type="Label" parent="ActionReport/Backdrop/Center/Page/Details"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Rule" type="HSeparator" parent="ActionReport/Backdrop/Center/Page/Details"]
+layout_mode = 2
+
+[node name="Losses" type="Label" parent="ActionReport/Backdrop/Center/Page/Details"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.82, 0.9, 1)
+horizontal_alignment = 1
+
+[node name="Restart" type="Button" parent="ActionReport/Backdrop/Center/Page/Details"]
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Restart"

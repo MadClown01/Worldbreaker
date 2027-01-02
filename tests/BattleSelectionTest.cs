@@ -13,6 +13,40 @@ namespace Worldbreaker.Tests;
 [TestSuite]
 public class BattleSelectionTest
 {
+	[TestCase(true)]
+	[TestCase(false)]
+	public async Task ActionReportShowsOutcomeAndLosses(bool defeated) => await WithBattle(async scene =>
+	{
+		var report = scene.GetNode<CanvasLayer>("ActionReport");
+		AssertBool(report.Visible).IsFalse();
+		var zone = new Tile { Id = 0 };
+		var rebel = new Tile { Id = 1, NeighborIds = { 0 } };
+		var battle = new Firefight(zone, rebel, new Dictionary<int, Tile> { [0] = zone, [1] = rebel }, zone);
+		battle.EnableUnlimitedFleetAbilities();
+		int target = defeated ? zone.Id : rebel.Id;
+		battle.TryBombard(target);
+		battle.TryBombard(target);
+		if (defeated)
+		{
+			battle.TryEndPlayerTurn();
+			battle.ResolveEnemyAttack();
+		}
+		AssertBool(battle.Finished).IsTrue();
+
+		((BattleScene)scene).ShowActionReport(battle);
+		await scene.ToSignal(scene.GetTree(), SceneTree.SignalName.ProcessFrame);
+		AssertBool(report.Visible).IsTrue();
+		AssertBool(scene.GetNode<CanvasLayer>("BattleHud").Visible).IsFalse();
+		AssertBool(scene.GetNode<BattleCamera>("Camera3D").CanProcess()).IsFalse();
+		var details = report.GetNode<VBoxContainer>("Backdrop/Center/Page/Details");
+		AssertString(details.GetNode<Label>("Result").Text).IsEqual(defeated ? "DEFEAT" : "VICTORY");
+		AssertString(details.GetNode<Label>("Dispatch").Text).IsNotEmpty();
+		var losses = details.GetNode<Label>("Losses").Text;
+		AssertString(losses).Contains(defeated ? "Fleet units lost    1" : "Fleet units lost    0");
+		AssertString(losses).Contains(defeated ? "Rebel units lost    0" : "Rebel units lost    1");
+		AssertBool(details.GetNode<Button>("Restart").HasFocus()).IsTrue();
+	});
+
 	[TestCase]
 	public async Task HoverShowsTileDetailsAndClearsOffMap() => await WithBattle(async scene =>
 	{

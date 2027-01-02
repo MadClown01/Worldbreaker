@@ -182,6 +182,7 @@ public partial class BattleScene : Node3D
 		_bombardmentButton.Toggled += OnBombardmentToggled;
 		_shotAudio = GetNode<AudioStreamPlayer>("ShotAudio");
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
+		GetNode<Button>("ActionReport/Backdrop/Center/Page/Details/Restart").Pressed += RestartBattle;
 		_endTurnButton.Pressed += OnTurnButtonPressed;
 		_waitButton.Pressed += OnWaitPressed;
 		_landingPanel = GetNode<Control>("BattleHud/LandingPanel");
@@ -496,6 +497,9 @@ public partial class BattleScene : Node3D
 				OnTileSelected(tile);
 			else
 				OnTileOrdered(tile);
+
+			if (_firefight.Finished)
+				return;
 		}
 		UpdateHover();
 	}
@@ -1183,6 +1187,12 @@ public partial class BattleScene : Node3D
 				_generatorBadge.Refresh(new UnitBadge.State(null, false, _firefight.ShieldGenerator.Hp, Actions: null,
 					Fired: false, Ready: false, Selected: _inspection == Inspection.ShieldGenerator, Shield: true));
 		}
+		if (_firefight.Finished)
+		{
+			ShowActionReport(_firefight);
+			return;
+		}
+
 		RefreshUnitCard();
 		RefreshDeployment();
 		UpdateBadgePositions();
@@ -1205,14 +1215,45 @@ public partial class BattleScene : Node3D
 		_landingPanel.Visible = landing;
 		_requisitionLabel.Visible = _endTurnButton.Visible = _fleetPanel.Visible = !landing;
 		_turnLabel.Text = landing ? "Choose a landing zone"
-			: _firefight.Defeated ? "Defeat"
-			: _firefight.Finished ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
 			: "Your Turn";
 		_requisitionLabel.Text = $"◆ Requisition: {_firefight.Requisition} (+{_firefight.RequisitionPerTurn}/turn)";
 		_requisitionLabel.TooltipText = $"Fleet income  +{Firefight.FleetRequisition}\n"
 			+ $"Cities ({_firefight.ControlledCityCount} × {Firefight.CityRequisition})  +{_firefight.CityIncome}\n"
 			+ $"Total  +{_firefight.RequisitionPerTurn} per turn";
+	}
+
+	internal void ShowActionReport(Firefight battle)
+	{
+		var report = GetNode<CanvasLayer>("ActionReport");
+		if (report.Visible)
+			return;
+
+		// Let the final shot and impact finish behind the report.
+		SetProcessInput(false);
+		SetProcessUnhandledKeyInput(false);
+		SetPhysicsProcess(false);
+		_camera.ProcessMode = ProcessModeEnum.Disabled;
+		GetNode<CanvasLayer>("BattleHud").Hide();
+
+		var details = report.GetNode<VBoxContainer>("Backdrop/Center/Page/Details");
+		var result = details.GetNode<Label>("Result");
+		result.Text = battle.Defeated ? "DEFEAT" : "VICTORY";
+		result.Modulate = new Color(battle.Defeated ? "ff9279" : "78e6ca");
+		details.GetNode<Label>("Dispatch").Text = battle.Defeated
+			? "The rebels hold every deployment point. No units remain to testify at the inquiry. Command has been cleared of all charges."
+			: "The last rebel unit is gone. In the first free election under Fleet supervision, the planet voted unanimously to cancel all future elections.";
+		details.GetNode<Label>("Losses").Text =
+			$"Fleet units lost    {battle.FriendlyUnits.Count(unit => !unit.IsAlive)}      /      Rebel units lost    {battle.EnemyUnits.Count(unit => !unit.IsAlive)}";
+		report.Show();
+		details.GetNode<Button>("Restart").GrabFocus();
+	}
+
+	private void RestartBattle()
+	{
+		var error = GetTree().ReloadCurrentScene();
+		if (error != Error.Ok)
+			GD.PushError($"Could not restart battle ({error}).");
 	}
 
 	private void AlignSkipButton()
