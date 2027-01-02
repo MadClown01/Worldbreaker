@@ -33,7 +33,7 @@ Repeat after significant changes and before signing off a milestone.
 ### Reinforcements
 
 - [x] Grant requisition each turn and deduct unit costs when reinforcements deploy.
-- [x] Test production from controlled cities and landing zones for both sides.
+- [x] Test production from controlled cities and landing zones for both sides, including spawn priority, occupied-site fallback and overwatch on arrival.
 - [x] Lose every ground unit while holding a deployment point and verify that the player can still deploy reinforcements within budget.
 - [x] Show the requisition balance, income and deployment costs.
 - [ ] Show infrastructure requirements for deployment.

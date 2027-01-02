@@ -72,6 +72,10 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 		PlaceLandingForce(site, formation[0]);
 		AddFriendlyUnit(UnitKind.FieldGun, formation[1]);
 		AddFriendlyUnit(UnitKind.MediumTank, formation[2]);
+		var shots = new List<OverwatchShot>();
+		foreach (var unit in FriendlyUnits.OrderBy(unit => unit.Id).ToArray())
+			ResolveDeployment(unit, shots);
+		LastDeploymentShots = shots;
 		return true;
 	}
 
@@ -140,7 +144,7 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 
 	public static int GetProductionCost(UnitKind kind) => ProductionCosts[kind];
 
-	// Every recruit uses the same adjacent land tile, including aircraft.
+	// All unit types use the same arrival tile, including aircraft.
 	public Tile PreviewDeployment(int siteId) => CanEndTurn && !ProductionUsed && ControlsSite(siteId)
 		&& ProductionCosts.Values.Any(cost => Requisition >= cost) ? FindSpawnTile(board[siteId]) : null;
 
@@ -167,11 +171,20 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 	private Unit ProduceAt(Tile site, UnitKind kind)
 	{
 		var tile = FindSpawnTile(site);
-		return tile is null ? null : AddUnit(tile, ControlsSite(site.Id), kind, actionsRemaining: 0);
+		if (tile is null)
+			return null;
+
+		var shots = new List<OverwatchShot>();
+		var unit = ResolveDeployment(AddUnit(tile, ControlsSite(site.Id), kind, actionsRemaining: 0), shots);
+		LastDeploymentShots = shots;
+		return unit;
 	}
 
 	private Tile FindSpawnTile(Tile site)
 	{
+		if (CanTraverse(site.Id, false) && IsUnoccupied(site.Id))
+			return site;
+
 		foreach (int id in site.NeighborIds.Order())
 			if (CanTraverse(id, false) && IsUnoccupied(id)
 				&& (!IsSite(id) || ControlsSite(id) == ControlsSite(site.Id)))
@@ -319,6 +332,7 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 	public sealed record OverwatchShot(Unit Shooter, Tile Target);
 	public sealed record Movement(IReadOnlyList<Tile> Path, IReadOnlyList<OverwatchShot> Shots, int IncomingDamage);
 	public IReadOnlyList<OverwatchShot> LastMovementShots { get; private set; } = [];
+	public IReadOnlyList<OverwatchShot> LastDeploymentShots { get; private set; } = [];
 
 	public IReadOnlyList<Tile> GetMovementPath(int tileId) => PreviewMovement(tileId).Path;
 
@@ -341,23 +355,18 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 		}
 		path.Reverse();
 
-		var defenders = (mover.IsFriendly ? EnemyUnits : FriendlyUnits).Where(unit => unit.CanOverwatch);
 		var fired = new HashSet<int>();
 		var shots = new List<OverwatchShot>();
 		int damage = 0;
 		for (int i = 1; i < path.Count; i++)
 		{
 			// All defenders covering the same crossing fire simultaneously.
-			foreach (var shooter in defenders)
+			foreach (var shot in GetOverwatchShots(mover, path[i], path[i - 1]))
 			{
-				if (fired.Contains(shooter.Id) || !IsInRange(shooter, path[i].Id))
+				if (!fired.Add(shot.Shooter.Id))
 					continue;
-				// Some starting units deploy inside a garrison's range.
-				if (!(_openingPlayerTurn && shooter.IsGarrison) && IsInRange(shooter, path[i - 1].Id))
-					continue;
-				fired.Add(shooter.Id);
-				shots.Add(new(shooter, path[i]));
-				damage += shooter.Damage;
+				shots.Add(shot);
+				damage += shot.Shooter.Damage;
 			}
 			if (damage >= mover.Hp)
 			{
@@ -368,13 +377,40 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 		return new(path, shots, Math.Min(mover.Hp, damage));
 	}
 
+	private IEnumerable<OverwatchShot> GetOverwatchShots(Unit mover, Tile target, Tile previous = null)
+	{
+		var defenders = mover.IsFriendly ? EnemyUnits : FriendlyUnits;
+		foreach (var shooter in defenders)
+		{
+			if (!shooter.CanOverwatch || !IsInRange(shooter, target.Id))
+				continue;
+			// A deployment has no previous tile. Opening garrisons can also fire on movement within range.
+			if (previous is not null && !(_openingPlayerTurn && shooter.IsGarrison) && IsInRange(shooter, previous.Id))
+				continue;
+			yield return new(shooter, target);
+		}
+	}
+
+	private Unit ResolveDeployment(Unit unit, List<OverwatchShot> shots)
+	{
+		var volley = GetOverwatchShots(unit, unit.Tile).ToArray();
+		shots.AddRange(volley);
+		unit = ResolveOverwatch(unit, volley);
+		_units[unit.Id] = unit;
+		return unit;
+	}
+
+	private Unit ResolveOverwatch(Unit mover, IReadOnlyList<OverwatchShot> shots)
+	{
+		foreach (var (shooter, target) in shots)
+			_units[shooter.Id] = shooter with { ActionsRemaining = 0, ShotTarget = target };
+		return ApplyDamage(mover, shots.Sum(shot => shot.Shooter.Damage));
+	}
+
 	private Unit ResolveMovement(Unit mover, Movement move)
 	{
 		LastMovementShots = move.Shots;
-		foreach (var (shooter, target) in move.Shots)
-			_units[shooter.Id] = shooter with { ActionsRemaining = 0, ShotTarget = target };
-
-		var result = ApplyDamage(mover, move.IncomingDamage) with
+		var result = ResolveOverwatch(mover, move.Shots) with
 		{
 			Tile = move.Path[^1],
 			ActionsRemaining = mover.ActionsRemaining - (move.Path.Count - 1)

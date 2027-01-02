@@ -225,8 +225,6 @@ public partial class BattleScene : Node3D
 		var formation = _firefight.LandingFormation(tile);
 		_landingPreview.Select(tile, formation.Select(slot => _tileViews[slot.Id]));
 		_deployButton.Disabled = _landingPreview.Selected is null;
-		_deployButton.Text = _deployButton.Disabled
-			? "Unavailable · Select inside the cyan border" : $"Deploy at tile {tile.Id} (Enter)";
 	}
 
 	private void Deploy()
@@ -241,7 +239,7 @@ public partial class BattleScene : Node3D
 		var direction = site.SurfaceNormal;
 		foreach (var unit in _firefight.FriendlyUnits)
 		{
-			AddUnitPresenter(unit);
+			ShowDeployment(unit);
 			direction += unit.Tile.SurfaceNormal;
 		}
 		_camera.Size = _battleZoom;
@@ -402,7 +400,7 @@ public partial class BattleScene : Node3D
 		var unit = _firefight.Produce(_siteId, kind);
 		if (unit is not null)
 		{
-			AddUnitPresenter(unit);
+			ShowDeployment(unit);
 			SelectNextOrder();
 		}
 		Refresh();
@@ -762,11 +760,6 @@ public partial class BattleScene : Node3D
 	{
 		_inspection = Inspection.Site;
 		_siteId = id;
-		if (_firefight.PreviewDeployment(id) is Tile arrival)
-		{
-			var direction = _tileViews[id].Data.SurfaceNormal + arrival.SurfaceNormal;
-			_camera.FocusOn(GlobalPosition, GlobalBasis * direction);
-		}
 	}
 
 	private void OnTileSelected(TileView tile)
@@ -904,7 +897,7 @@ public partial class BattleScene : Node3D
 		if (enemy is null || _firefight.Finished)
 		{
 			foreach (var produced in _firefight.FinishEnemyTurn())
-				AddUnitPresenter(produced);
+				ShowDeployment(produced);
 			SelectNextOrder();
 			Refresh();
 			return;
@@ -948,6 +941,13 @@ public partial class BattleScene : Node3D
 			_units[mover.Id].MoveTo(_tileViews[mover.Tile.Id], arrivalFrom.Center);
 		foreach (var shot in _firefight.LastMovementShots)
 			ShowShot(shot.Shooter, shot.Target, mover);
+	}
+
+	private void ShowDeployment(Firefight.Unit unit)
+	{
+		AddUnitPresenter(unit);
+		foreach (var shot in _firefight.LastDeploymentShots.Where(shot => shot.Target == unit.Tile))
+			ShowShot(shot.Shooter, shot.Target, unit);
 	}
 
 	private const float KestrelAltitude = 1.25f;
@@ -1353,7 +1353,7 @@ public partial class BattleScene : Node3D
 		_unitCardHp.Text = !showProduction ? "Enemy controlled"
 			: !_firefight.CanEndTurn || _bombardmentIncoming ? "Deployment unavailable"
 			: _firefight.ProductionUsed ? "Already deployed this turn"
-			: _arrivalTile is null ? "No free adjacent land" : "One unit per turn across all sites";
+			: _arrivalTile is null ? "No free deployment tile" : "One unit per turn across all sites";
 		_unitCardCombatStats.Visible = _arrivalTile is not null;
 		if (_arrivalTile is not null)
 			_unitCardCombatStats.Text = $"Arrival · Tile {_arrivalTile.Id}";

@@ -382,7 +382,7 @@ public class BattleSelectionTest
 	}, autoDeploy: false);
 
 	[TestCase("", "Assault Infantry", "10 HP · 2/2 AP")]
-	[TestCase("LandingZone", "Landing zone · Tile 34", "No free adjacent land")]
+	[TestCase("LandingZone", "Landing zone · Tile 34", "One unit per turn across all sites")]
 	public async Task SelectingAnotherEntityClearsFriendlyOrders(string siteName, string title, string health) =>
 		await WithBattle(scene => CheckSelection(scene, siteName, title, health));
 
@@ -467,7 +467,7 @@ public class BattleSelectionTest
 		var opening = scene.GetNode<TileView>("Area3D");
 		await ClickTile(camera, opening);
 		AssertBool(infantry.Display.Selected && infantry.Display.Ready && !infantry.Display.Skipped).IsTrue();
-		// Free a passable tile beside the landing zone for the recruit.
+		// Move the opening infantry before inspecting production.
 		var destination = scene.GetChildren().OfType<TileView>().First(tile =>
 			opening.Data.NeighborIds.Contains(tile.Data.Id) && tile.InputRayPickable
 			&& !tile.HasNode("MediumTank") && !tile.HasNode("FieldGun") && !tile.HasNode("LandingZone"));
@@ -487,6 +487,7 @@ public class BattleSelectionTest
 		AssertBool(harrow.IsVisibleInTree() && harrow.Disabled).IsTrue();
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
 		produce.EmitSignal(BaseButton.SignalName.Pressed);
+		AssertBool(scene.GetNode<TileView>("Tile_34").HasNode("InfantrySquad")).IsTrue();
 		AssertString(requisition.Text).IsEqual("◆ Requisition: 0 (+10/turn)");
 		AssertInt(badges.GetChildCount()).IsEqual(9);
 		var recruit = badges.GetChildren().OfType<UnitBadge>().Single(b => b.Display.Actions == 0);
@@ -539,6 +540,7 @@ public class BattleSelectionTest
 	[TestCase]
 	public async Task ProductionShortcutOnlyShowsWhenSiteNeedsSelecting() => await WithBattle(async scene =>
 	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
 		var next = hud.GetNode<Button>("EndTurnButton");
 		var skip = hud.GetNode<Button>("WaitButton");
@@ -546,7 +548,8 @@ public class BattleSelectionTest
 		var destination = scene.GetChildren().OfType<TileView>().First(tile =>
 			opening.Data.NeighborIds.Contains(tile.Data.Id) && tile.InputRayPickable
 			&& !tile.HasNode("MediumTank") && !tile.HasNode("FieldGun") && !tile.HasNode("LandingZone"));
-		await ClickTile(scene.GetNode<BattleCamera>("Camera3D"), destination, MouseButton.Right);
+		await ClickTile(camera, destination, MouseButton.Right);
+		var view = camera.GlobalTransform;
 		for (int i = 0; i < 3 && skip.Text == "Skip Unit (Space)"; i++)
 			skip.EmitSignal(BaseButton.SignalName.Pressed);
 
@@ -557,6 +560,7 @@ public class BattleSelectionTest
 		using var enter = new InputEventKey { Keycode = Key.Enter, Pressed = true };
 		scene.GetViewport().PushInput(enter, true);
 		AssertString(next.Text).IsEqual("Choose Production");
+		AssertBool(camera.GlobalTransform.IsEqualApprox(view)).IsTrue();
 	});
 
 	[TestCase]
@@ -701,11 +705,16 @@ public class BattleSelectionTest
 		var arrival = hud.GetNode<Label>("Arrival");
 		var details = hud.GetNode<Label>("UnitCard/Details/CombatStats");
 		AssertString(details.Text).IsEqual("Arrival · Tile 41");
+		var view = camera.GlobalTransform;
 		choices.GetNode<Button>("Site_34").EmitSignal(BaseButton.SignalName.Pressed);
 		AssertBool(landing.Selected && !marker.Selected).IsTrue();
-		AssertString(details.Text).IsEqual("Arrival · Tile 31");
+		AssertString(details.Text).IsEqual("Arrival · Tile 34");
+		AssertBool(camera.GlobalTransform.IsEqualApprox(view)).IsTrue();
+		var zone = scene.GetNode<TileView>("Tile_34");
+		camera.FocusOn(scene.GlobalPosition, zone.Data.SurfaceNormal);
+		await scene.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 		AssertBool(arrival.Visible).IsTrue();
-		AssertBool(arrival.GetGlobalRect().HasPoint(camera.UnprojectPosition(infantry.ToGlobal(infantry.Data.Center)))).IsTrue();
+		AssertBool(arrival.GetGlobalRect().HasPoint(camera.UnprojectPosition(zone.ToGlobal(zone.Data.Center)))).IsTrue();
 		choices.GetNode<Button>("Site_62").EmitSignal(BaseButton.SignalName.Pressed);
 		hud.GetNode<Button>("UnitCard/Details/ProduceButton").EmitSignal(BaseButton.SignalName.Pressed);
 		AssertBool(scene.GetNode<TileView>("Tile_41").HasNode("InfantrySquad")).IsTrue();
@@ -728,6 +737,7 @@ public class BattleSelectionTest
 		camera.FocusOn(scene.GlobalPosition, zone.Data.SurfaceNormal);
 		await ClickTile(camera, zone);
 		AssertBool(deploy.Disabled).IsFalse();
+		AssertString(deploy.Text).IsEqual("Deploy (enter)");
 		using var enter = new InputEventKey { Keycode = Key.Enter, Pressed = true };
 		camera.GetViewport().PushInput(enter, true);
 		AssertBool(zone.HasNode("LandingZone") && zone.HasNode("LandingOutline")).IsTrue();
@@ -823,7 +833,8 @@ public class BattleSelectionTest
 		var enemies = badges.Where(b => !b.Display.Friendly && b.Display.Kind.HasValue).ToArray();
 		AssertBool(enemies.All(b => !b.Display.Actions.HasValue)).IsTrue();
 		AssertInt(enemies.Count(b => b.Display.Kind == Firefight.UnitKind.LineInfantry)).IsEqual(3);
-		AssertBool(enemies.Where(b => b.Display.Kind == Firefight.UnitKind.LineInfantry).All(b => b.Display.Overwatch)).IsTrue();
+		AssertInt(enemies.Count(b => b.Display.Kind == Firefight.UnitKind.LineInfantry && b.Display.Fired)).IsEqual(1);
+		AssertInt(infantry.Display.Hp).IsEqual(8);
 		AssertBool(badges.All(b => b.Display.Kind.HasValue || b.Display.Shield)).IsTrue();
 
 		await ClickTile(camera, friendly);
@@ -850,7 +861,9 @@ public class BattleSelectionTest
 		AssertBool(card.Visible).IsTrue();
 		AssertString(card.GetNode<Label>("Details/Title").Text).IsEqual(title);
 		AssertString(card.GetNode<Label>("Details/Health").Text).IsEqual(health);
-		AssertBool(combatStats.IsVisibleInTree()).IsEqual(siteName.Length == 0);
+		AssertBool(combatStats.IsVisibleInTree()).IsTrue();
+		if (siteName.Length > 0)
+			AssertString(combatStats.Text).IsEqual("Arrival · Tile 34");
 		AssertBool(destination.InputRayPickable).IsFalse();
 		AssertBool(enemy.InputRayPickable).IsFalse();
 
