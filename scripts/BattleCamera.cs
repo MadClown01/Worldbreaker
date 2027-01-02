@@ -70,6 +70,13 @@ public partial class BattleCamera : Camera3D
 
 	public override void _Process(double delta)
 	{
+		float tilt = Input.GetAxis("camera_tilt_decrease", "camera_tilt_increase");
+		if (tilt != 0f)
+		{
+			_dragVelocity = Vector2.Zero;
+			Tilt(tilt * OrbitSpeed * (float)delta);
+		}
+
 		var direction = Input.GetVector("camera_orbit_west", "camera_orbit_east",
 			"camera_orbit_north", "camera_orbit_south");
 		if (direction != Vector2.Zero)
@@ -123,8 +130,7 @@ public partial class BattleCamera : Camera3D
 
 		if (held == MouseButton.Middle)
 		{
-			_tilt = Mathf.Clamp(_tilt + offset.Y * DragRadiansPerPixel, 0f, MaximumTilt);
-			UpdateOrbit();
+			Tilt(offset.Y * DragRadiansPerPixel);
 			GetViewport().SetInputAsHandled();
 			return;
 		}
@@ -206,6 +212,12 @@ public partial class BattleCamera : Camera3D
 			_dragVelocity.Y = 0f;
 		if (_dragVelocity.LengthSquared() < MinCoastSpeed * MinCoastSpeed)
 			_dragVelocity = Vector2.Zero;
+	}
+
+	private void Tilt(float radians)
+	{
+		_tilt = Mathf.Clamp(_tilt + radians, 0f, MaximumTilt);
+		UpdateOrbit();
 	}
 
 	private void RotateOrbit(float longitudeDelta, float latitudeDelta)

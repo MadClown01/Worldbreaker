@@ -5,6 +5,7 @@ Current rules and controls for a single invasion. See [game design](GAME_DESIGN.
 ## Battlefield and camera
 
 - Select a blue landing zone at least two steps from each enemy city. Gold marks the selected tile and green previews three free adjacent land tiles for the starting units. Click Deploy or press Enter to land. Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
+- Hold E or middle-drag down to increase tilt to 75°. Hold Q or middle-drag up to reduce tilt. Backspace restores the top-down view at the same location and zoom.
 - Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
 - Hovering over a tile shows its number and terrain, including pine forest where present. Hexagons and pentagons share one sequence starting at 0, assigned in planet generation order.
 - Six small spaceships orbit the planet. They fade in at maximum zoom-out and fade out when the player zooms back in.

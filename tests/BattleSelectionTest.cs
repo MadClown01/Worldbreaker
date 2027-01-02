@@ -160,6 +160,32 @@ public class BattleSelectionTest
 	});
 
 	[TestCase]
+	public async Task EAndQTiltWithinMiddleDragLimits() => await WithBattle(scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var original = camera.GlobalTransform;
+		Hold(Key.E, 1);
+		AssertBool(Mathf.IsEqualApprox(original.Basis.Z.AngleTo(camera.GlobalBasis.Z), Mathf.DegToRad(75f))).IsTrue();
+		Hold(Key.Q, 0.1);
+		AssertBool(Mathf.IsEqualApprox(original.Basis.Z.AngleTo(camera.GlobalBasis.Z),
+			Mathf.DegToRad(75f) - camera.OrbitSpeed * 0.1f)).IsTrue();
+		Hold(Key.Q, 1);
+		AssertBool(camera.GlobalTransform.IsEqualApprox(original)).IsTrue();
+		return Task.CompletedTask;
+
+		void Hold(Key key, double seconds)
+		{
+			using var input = new InputEventKey { PhysicalKeycode = key, Pressed = true };
+			Input.ParseInputEvent(input);
+			Input.FlushBufferedEvents();
+			camera._Process(seconds);
+			using var release = new InputEventKey { PhysicalKeycode = key, Pressed = false };
+			Input.ParseInputEvent(release);
+			Input.FlushBufferedEvents();
+		}
+	});
+
+	[TestCase]
 	public async Task MiddleDragTiltsAroundSurfaceAndBackspaceRestoresView() => await WithBattle(scene =>
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
