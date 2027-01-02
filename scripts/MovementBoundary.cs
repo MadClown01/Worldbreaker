@@ -27,7 +27,13 @@ internal static class MovementBoundary
 		return edges;
 	}
 
-	public static void Draw(ImmediateMesh mesh, IEnumerable<TileModel> area)
+	public static void Draw(ImmediateMesh mesh, IEnumerable<TileModel> area) =>
+		DrawPerimeter(mesh, area, landing: false);
+
+	public static void DrawLandingArea(ImmediateMesh mesh, IEnumerable<TileModel> area) =>
+		DrawPerimeter(mesh, area, landing: true);
+
+	private static void DrawPerimeter(ImmediateMesh mesh, IEnumerable<TileModel> area, bool landing)
 	{
 		var edges = FindEdges(area);
 		if (edges.Count == 0)
@@ -48,6 +54,18 @@ internal static class MovementBoundary
 		{
 			var a = inward[start].Slide(start.Normalized()).Normalized();
 			var b = inward[end].Slide(end.Normalized()).Normalized();
+			if (landing)
+			{
+				var cyan = new Color("39f4ff");
+				var fade = new Color(cyan, 0f);
+				var halo = new Color(cyan, 0.55f);
+				var left = start + start.Normalized() * 0.06f;
+				var right = end + end.Normalized() * 0.06f;
+				DrawBand(mesh, left, right, a, b, -0.13f, -0.03f, fade, halo);
+				DrawBand(mesh, left, right, a, b, -0.03f, 0.03f, cyan, cyan);
+				DrawBand(mesh, left, right, a, b, 0.03f, 0.13f, halo, fade);
+				continue;
+			}
 			DrawStrip(mesh, start, end, a, b, 0.06f, 0.045f, Backing);
 			DrawStrip(mesh, start, end, a, b, 0.042f, 0.05f, NeonBlue);
 		}
@@ -59,14 +77,40 @@ internal static class MovementBoundary
 	{
 		start += start.Normalized() * height;
 		end += end.Normalized() * height;
-		a *= halfWidth;
-		b *= halfWidth;
-		mesh.SurfaceSetColor(color);
-		mesh.SurfaceAddVertex(start + a);
-		mesh.SurfaceAddVertex(start - a);
-		mesh.SurfaceAddVertex(end - b);
-		mesh.SurfaceAddVertex(start + a);
-		mesh.SurfaceAddVertex(end - b);
-		mesh.SurfaceAddVertex(end + b);
+		DrawBand(mesh, start, end, a, b, -halfWidth, halfWidth, color, color);
+	}
+
+	public static void DrawTileOutline(ImmediateMesh mesh, TileModel tile, Color color)
+	{
+		// Inset the ring so a site on the perimeter still shows both outlines.
+		mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+		for (int i = 0; i < tile.Vertices.Count; i++)
+		{
+			var start = tile.Vertices[i];
+			var end = tile.Vertices[(i + 1) % tile.Vertices.Count];
+			var up = tile.SurfaceNormal * 0.065f;
+			var a = tile.Center - start;
+			var b = tile.Center - end;
+			DrawBand(mesh, start + up, end + up, a, b, 0.09f, 0.18f, Backing, Backing);
+			up += tile.SurfaceNormal * 0.006f;
+			DrawBand(mesh, start + up, end + up, a, b, 0.105f, 0.165f, color, color);
+		}
+		mesh.SurfaceEnd();
+	}
+
+	private static void DrawBand(ImmediateMesh mesh, Vector3 start, Vector3 end, Vector3 a, Vector3 b,
+		float outer, float inner, Color outerColor, Color innerColor)
+	{
+		mesh.SurfaceSetColor(innerColor);
+		mesh.SurfaceAddVertex(start + a * inner);
+		mesh.SurfaceSetColor(outerColor);
+		mesh.SurfaceAddVertex(start + a * outer);
+		mesh.SurfaceAddVertex(end + b * outer);
+		mesh.SurfaceSetColor(innerColor);
+		mesh.SurfaceAddVertex(start + a * inner);
+		mesh.SurfaceSetColor(outerColor);
+		mesh.SurfaceAddVertex(end + b * outer);
+		mesh.SurfaceSetColor(innerColor);
+		mesh.SurfaceAddVertex(end + b * inner);
 	}
 }

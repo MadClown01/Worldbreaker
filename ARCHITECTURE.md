@@ -10,8 +10,9 @@
 - **Models** own gameplay state and rules independently of the scene tree. [Tile](scripts/systems/Tile.cs) stores geometry and neighbour IDs. [Firefight](scripts/systems/Firefight.cs) owns unit positions, movement and attack eligibility, and shot resolution.
 - [Hexasphere](scripts/systems/Hexasphere.cs) subdivides an icosahedron and turns the triangle centres into shared tile corners. The original 12 vertices become pentagons.
 - **Views** render state and report input. The [tile view](Tile.cs) builds its mesh and collision shape from the tile geometry. Selection, reachable destinations and valid targets determine which hexes accept input.
-- Cities and the landing zone share a [dashed control outline](scripts/CityMesh.cs) driven by Firefight. The [site marker](scripts/IncomeMarker.cs) shows city income or the landing zone icon in faction colours. The unit presenter hides the central towers only while a unit is present.
+- Cities and the landing zone share a [dashed control outline](scripts/CityMesh.cs) driven by Firefight. The [site marker](scripts/IncomeMarker.cs) shows a faction-coloured drop icon with a separate income tag for cities. Firefight supplies the arrival tile for both preview and production. The unit presenter hides the central towers only while a unit is present.
   The [original](legacy/CityMesh.cs.txt) and [first Foundry Hive](legacy/FoundryHiveV1.cs.txt) generators are archived outside the build.
+- The [landing preview](scripts/LandingPreview.cs) uses the [movement boundary](scripts/MovementBoundary.cs) to trace eligible regions. Its models share unit placement code and have no selection hitboxes.
 - **Presenters** connect models to views. [UnitPresenter](scripts/UnitPresenter.cs) positions each unit on the terrain and owns its [badge](scripts/UnitBadge.cs). The battle scene projects unit positions into the HUD after camera movement and refreshes badge state when orders resolve.
 
 ## Scene wiring

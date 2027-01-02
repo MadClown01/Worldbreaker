@@ -123,15 +123,21 @@ namespace Worldbreaker.UI
 		public void MarkLandingZone()
 		{
 			AddOutline("LandingOutline");
-			var up = Data.SurfaceNormal;
-			var axis = (Data.Vertices[0] - Data.Center).Slide(up).Normalized();
-			var frame = new Basis(axis, up, axis.Cross(up));
-			var beacon = new Node3D
-			{
-				Name = "LandingZone",
-				Transform = new Transform3D(frame, Data.Center.Lerp(Data.Vertices[0], 0.72f))
-			};
+			var beacon = CreateBeacon(_siteOutline);
+			beacon.Transform = BeaconTransform(Data);
 			AddChild(beacon);
+		}
+
+		internal static Transform3D BeaconTransform(TileModel tile)
+		{
+			var up = tile.SurfaceNormal;
+			var axis = (tile.Vertices[0] - tile.Center).Slide(up).Normalized();
+			return new Transform3D(new Basis(axis, up, axis.Cross(up)), tile.Center.Lerp(tile.Vertices[0], 0.72f));
+		}
+
+		internal static Node3D CreateBeacon(Material light)
+		{
+			var beacon = new Node3D { Name = "LandingZone" };
 			beacon.AddChild(new MeshInstance3D
 			{
 				Mesh = new CylinderMesh { TopRadius = 0.045f, BottomRadius = 0.095f, Height = 0.48f },
@@ -142,8 +148,9 @@ namespace Worldbreaker.UI
 			{
 				Mesh = new CylinderMesh { TopRadius = 0.085f, BottomRadius = 0.085f, Height = 0.16f },
 				Position = Vector3.Up * 0.53f,
-				MaterialOverride = _siteOutline
+				MaterialOverride = light
 			});
+			return beacon;
 		}
 
 		public void SetSiteControl(bool friendly)

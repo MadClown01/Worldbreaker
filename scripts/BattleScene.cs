@@ -77,7 +77,11 @@ public partial class BattleScene : Node3D
 	private Control _landingPanel;
 	private Button _deployButton;
 	private Button _siteButton;
-	private Tile _landingChoice;
+	private HBoxContainer _deploymentSites;
+	private readonly Dictionary<int, Button> _siteChoices = new();
+	private Label _arrivalLabel;
+	private Tile _arrivalTile;
+	private LandingPreview _landingPreview;
 	private int _siteId;
 	private float _battleZoom;
 	private Control _unitBadges;
@@ -133,6 +137,8 @@ public partial class BattleScene : Node3D
 			view.Setup(tile, sunlight, corners);
 			_tileViews.Add(tile.Id, view);
 		}
+		_deploymentSites = GetNode<HBoxContainer>("BattleHud/UnitCard/Details/DeploymentSites");
+		_arrivalLabel = GetNode<Label>("BattleHud/Arrival");
 		AddUnitPresenter(_firefight.Enemy);
 		foreach (var city in tiles.Where(tile => tile.Terrain == TerrainType.City))
 		{
@@ -181,6 +187,9 @@ public partial class BattleScene : Node3D
 		_landingPanel = GetNode<Control>("BattleHud/LandingPanel");
 		_deployButton = _landingPanel.GetNode<Button>("Details/Deploy");
 		_deployButton.Pressed += Deploy;
+		foreach (var view in _tileViews.Values)
+			view.InputRayPickable = _firefight.LandingFormation(view.Data).Count > 0;
+		_landingPreview = new LandingPreview(this, _tileViews.Values.Where(view => view.InputRayPickable));
 		Refresh();
 	}
 
@@ -189,24 +198,38 @@ public partial class BattleScene : Node3D
 		var marker = new IncomeMarker { Name = income == 0 ? "LandingMarker" : $"City_{site.Id}", Income = income };
 		GetNode<Control>("BattleHud/CityMarkers").AddChild(marker);
 		_siteMarkers.Add(site.Id, marker);
+
+		var choice = new Button
+		{
+			Name = $"Site_{site.Id}",
+			Text = $"Tile {site.Id}",
+			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+			FocusMode = Control.FocusModeEnum.None
+		};
+		choice.Pressed += () => InspectSite(site.Id);
+		_deploymentSites.AddChild(choice);
+		_siteChoices.Add(site.Id, choice);
 	}
 
 	private void ChooseLanding(Tile tile)
 	{
-		_landingChoice = _firefight.LandingFormation(tile).Count > 0 ? tile : null;
-		_deployButton.Disabled = _landingChoice is null;
-		_deployButton.Text = _landingChoice is null ? "Unavailable · Select a blue tile" : $"Deploy at tile {tile.Id} (Enter)";
-		RefreshTiles();
+		var formation = _firefight.LandingFormation(tile);
+		_landingPreview.Select(tile, formation.Select(slot => _tileViews[slot.Id]));
+		_deployButton.Disabled = _landingPreview.Selected is null;
+		_deployButton.Text = _deployButton.Disabled
+			? "Unavailable · Select inside the cyan border" : $"Deploy at tile {tile.Id} (Enter)";
 	}
 
 	private void Deploy()
 	{
-		if (_landingChoice is null || !_firefight.TryLand(_landingChoice))
+		if (_landingPreview?.Selected is not Tile site || !_firefight.TryLand(site))
 			return;
 
-		_tileViews[_landingChoice.Id].MarkLandingZone();
-		AddSiteMarker(_landingChoice, 0);
-		var direction = _landingChoice.SurfaceNormal;
+		_landingPreview.Remove();
+		_landingPreview = null;
+		_tileViews[site.Id].MarkLandingZone();
+		AddSiteMarker(site, 0);
+		var direction = site.SurfaceNormal;
 		foreach (var unit in _firefight.FriendlyUnits)
 		{
 			AddUnitPresenter(unit);
@@ -304,6 +327,10 @@ public partial class BattleScene : Node3D
 				marker.Position = (_camera.UnprojectPosition(anchor) + new Vector2(32, -clearance - marker.Size.Y)).Round();
 		}
 
+		_arrivalLabel.Visible = _arrivalTile is not null && (GlobalBasis * _arrivalTile.SurfaceNormal).Dot(towardsCamera) > 0;
+		if (_arrivalLabel.Visible)
+			_arrivalLabel.Position = (_camera.UnprojectPosition(ToGlobal(_arrivalTile.Center)) - _arrivalLabel.Size / 2).Round();
+
 		void PositionBadge(UnitBadge badge, Vector3 anchor)
 		{
 			badge.Visible = (anchor - GlobalPosition).Dot(towardsCamera) > 0;
@@ -396,8 +423,23 @@ public partial class BattleScene : Node3D
 			.Cast<OmniLight3D>().Select(light => (light, light.LightColor)).ToArray();
 	}
 
+	private Tile SiteAt(Vector2 position)
+	{
+		foreach (var (id, marker) in _siteMarkers)
+			if (marker.Visible && marker.GetGlobalRect().HasPoint(position))
+				return _tileViews[id].Data;
+		return null;
+	}
+
 	private void QueueTileClick(Vector2 position, MouseButton button)
 	{
+		if (button == MouseButton.Left && _firefight.LandingZone is not null && !_targetingBombardment
+			&& !_bombardmentIncoming && SiteAt(position) is Tile site)
+		{
+			InspectSite(site.Id);
+			return;
+		}
+
 		var origin = _camera.ProjectRayOrigin(position);
 		var direction = _camera.ProjectRayNormal(position);
 		var ray = PhysicsRayQueryParameters3D.Create(origin, origin + direction * _camera.Far);
@@ -522,10 +564,7 @@ public partial class BattleScene : Node3D
 			_hoverRay.From = _camera.ProjectRayOrigin(pointer);
 			_hoverRay.To = _hoverRay.From + _camera.ProjectRayNormal(pointer) * _camera.Far;
 			hovered = PickTile(_hoverRay, _targetingBombardment);
-			inspected = hovered?.Data;
-			foreach (var (id, marker) in _siteMarkers)
-				if (marker.Visible && marker.GetGlobalRect().HasPoint(pointer))
-					inspected = _tileViews[id].Data;
+			inspected = _targetingBombardment || _landingPreview is not null ? hovered?.Data : SiteAt(pointer) ?? hovered?.Data;
 		}
 		if (inspected?.Id != _hoveredTileId)
 		{
@@ -533,6 +572,12 @@ public partial class BattleScene : Node3D
 			_tileIdentifier.Visible = inspected is not null;
 			if (inspected is not null)
 				_tileIdentifier.Text = DescribeTile(inspected);
+		}
+
+		if (_landingPreview is not null)
+		{
+			_landingPreview.Hover(!_camera.IsDragging && hovered is { InputRayPickable: true } ? hovered.Data : null);
+			return;
 		}
 
 		bool preview = _firefight.CanOrder(_firefight.SelectedUnit)
@@ -555,14 +600,14 @@ public partial class BattleScene : Node3D
 		}
 		if (tile == _firefight.LandingZone)
 			return $"Tile {tile.Id} · Landing zone\n" + (_firefight.ControlsSite(tile.Id)
-				? "Select to deploy reinforcements." : "Enemy controlled · End movement here to capture.");
+				? "Click the drop icon to deploy." : "Enemy controlled · End movement here to capture.");
 		if (tile.Terrain == TerrainType.City)
 		{
 			if (_firefight.LandingZone is null)
 				return $"Tile {tile.Id} · Enemy city\nLand at least 2 steps away.";
 			bool friendly = _firefight.ControlsSite(tile.Id);
 			string owner = friendly ? "You control this city" : "Enemy controlled";
-			string hint = friendly ? "Select to deploy reinforcements." : "End movement here to capture.";
+			string hint = friendly ? "Click the drop icon to deploy." : "End movement here to capture.";
 			return $"Tile {tile.Id} · City · {owner}\n+{Firefight.CityRequisition} requisition per turn\n{hint}";
 		}
 		string terrain = tile.Terrain == TerrainType.Grass ? "Grassland" : tile.Terrain.ToString();
@@ -685,9 +730,19 @@ public partial class BattleScene : Node3D
 	private void InspectSite(int id)
 	{
 		_firefight.DeselectFriendly();
+		SelectSite(id);
+		Refresh();
+	}
+
+	private void SelectSite(int id)
+	{
 		_inspection = Inspection.Site;
 		_siteId = id;
-		Refresh();
+		if (_firefight.PreviewDeployment(id) is Tile arrival)
+		{
+			var direction = _tileViews[id].Data.SurfaceNormal + arrival.SurfaceNormal;
+			_camera.FocusOn(GlobalPosition, GlobalBasis * direction);
+		}
 	}
 
 	private void OnTileSelected(TileView tile)
@@ -702,7 +757,9 @@ public partial class BattleScene : Node3D
 		int tileId = tile.Data.Id;
 		var unit = _firefight.FriendlyUnits.Concat(_firefight.EnemyUnits)
 			.FirstOrDefault(unit => unit.IsAlive && unit.Tile.Id == tileId);
-		if (unit is null && _firefight.IsSite(tileId))
+		bool switchingSite = _inspection == Inspection.Site && _firefight.ControlsSite(_siteId)
+			&& _firefight.ControlsSite(tileId) && tileId != _siteId;
+		if (_firefight.IsSite(tileId) && (unit is null || switchingSite))
 		{
 			InspectSite(tileId);
 			return;
@@ -752,7 +809,7 @@ public partial class BattleScene : Node3D
 		if (_targetingBombardment || _bombardmentIncoming)
 			return;
 
-		if (_inspection == Inspection.Site && _firefight.HasProductionOrder)
+		if (_inspection == Inspection.Site && _firefight.ControlsSite(_siteId) && _firefight.HasProductionOrder)
 		{
 			_firefight.WaitForProduction();
 			SelectNextOrder();
@@ -779,9 +836,12 @@ public partial class BattleScene : Node3D
 
 		_firefight.DeselectFriendly();
 		var site = _firefight.ProductionSite;
-		_inspection = site is null ? Inspection.None : Inspection.Site;
-		if (site is not null)
-			_siteId = site.Id;
+		if (site is not null && _inspection == Inspection.Site && _firefight.PreviewDeployment(_siteId) is not null)
+			site = _tileViews[_siteId].Data;
+		if (site is null)
+			_inspection = Inspection.None;
+		else
+			SelectSite(site.Id);
 		return _inspection == Inspection.Site;
 	}
 
@@ -1123,8 +1183,9 @@ public partial class BattleScene : Node3D
 				_generatorBadge.Refresh(new UnitBadge.State(null, false, _firefight.ShieldGenerator.Hp, Actions: null,
 					Fired: false, Ready: false, Selected: _inspection == Inspection.ShieldGenerator, Shield: true));
 		}
-		UpdateBadgePositions();
 		RefreshUnitCard();
+		RefreshDeployment();
+		UpdateBadgePositions();
 		RefreshTiles();
 		if (_targetingBombardment)
 			_fleetPanel.AddThemeStyleboxOverride("panel", _targetingPanel);
@@ -1180,14 +1241,59 @@ public partial class BattleScene : Node3D
 		_skipSlot.Visible = _waitButton.Visible = canGuide && (atSite ? production : _firefight.HasOrders(_firefight.SelectedUnit));
 	}
 
-	private void RefreshUnitCard()
+	private void RefreshSiteChoices(bool choosing)
+	{
+		int choices = 0;
+		foreach (var (id, button) in _siteChoices)
+		{
+			bool friendly = _firefight.ControlsSite(id);
+			bool selected = _inspection == Inspection.Site && id == _siteId;
+			bool available = choosing && _firefight.PreviewDeployment(id) is not null;
+			_siteMarkers[id].Refresh(TileView.ControlColor(friendly), available, selected);
+			button.Visible = choosing && friendly;
+			if (!button.Visible)
+				continue;
+
+			choices++;
+			button.Disabled = !available;
+			button.Modulate = selected ? new Color("ffd171") : Colors.White;
+			string site = _firefight.LandingZone.Id == id ? "Landing zone" : "City";
+			button.TooltipText = $"{site} · Tile {id}" + (available ? "" : " · No free adjacent land");
+		}
+		_deploymentSites.Visible = choices > 1;
+	}
+
+	private void RefreshDeployment()
 	{
 		bool showProduction = _inspection == Inspection.Site && _firefight.ControlsSite(_siteId);
+		bool choosing = showProduction && !_bombardmentIncoming && _firefight.CanEndTurn && !_firefight.ProductionUsed;
+		_arrivalTile = choosing ? _firefight.PreviewDeployment(_siteId) : null;
+		RefreshSiteChoices(choosing);
+
 		foreach (var (kind, button) in _produceButtons)
 		{
 			button.Visible = showProduction;
-			button.Disabled = !showProduction || _targetingBombardment || _bombardmentIncoming || !_firefight.CanProduce(_siteId, kind);
+			button.Disabled = !choosing || !_firefight.CanProduce(_siteId, kind);
+			int shortfall = Firefight.GetProductionCost(kind) - _firefight.Requisition;
+			button.TooltipText = _arrivalTile is not null && shortfall > 0 ? $"Need {shortfall} more requisition" : "";
 		}
+
+		if (_inspection != Inspection.Site)
+			return;
+
+		string name = _firefight.LandingZone.Id == _siteId ? "Landing zone" : "City";
+		_unitCardTitle.Text = $"{name} · Tile {_siteId}";
+		_unitCardHp.Text = !showProduction ? "Enemy controlled"
+			: !_firefight.CanEndTurn || _bombardmentIncoming ? "Deployment unavailable"
+			: _firefight.ProductionUsed ? "Already deployed this turn"
+			: _arrivalTile is null ? "No free adjacent land" : "One unit per turn across all sites";
+		_unitCardCombatStats.Visible = _arrivalTile is not null;
+		if (_arrivalTile is not null)
+			_unitCardCombatStats.Text = $"Arrival · Tile {_arrivalTile.Id}";
+	}
+
+	private void RefreshUnitCard()
+	{
 		_unitCard.Visible = _inspection != Inspection.None;
 		if (!_unitCard.Visible)
 			return;
@@ -1195,16 +1301,8 @@ public partial class BattleScene : Node3D
 		var unit = _inspection == Inspection.Unit ? _firefight.GetUnit(_inspectedUnitId) : null;
 		_siteButton.Visible = unit is { IsAlive: true, IsFriendly: true } && _firefight.ControlsSite(unit.Tile.Id);
 		if (_inspection == Inspection.Site)
-		{
-			string site = _firefight.LandingZone.Id == _siteId ? "Landing zone" : "City";
-			_unitCardTitle.Text = $"{site} · Tile {_siteId}";
-			_unitCardHp.Text = !showProduction ? "Enemy controlled"
-				: !_firefight.CanEndTurn ? "Deployment unavailable"
-				: _firefight.ProductionUsed ? "Already deployed this turn"
-				: _firefight.CanProduce(_siteId, Firefight.UnitKind.Infantry) ? "Deploy one unit this turn" : "No free adjacent land";
-			_unitCardCombatStats.Hide();
 			return;
-		}
+
 		int hp = unit?.Hp ?? _firefight.ShieldGenerator.Hp;
 		if (hp == 0)
 		{
@@ -1226,8 +1324,6 @@ public partial class BattleScene : Node3D
 
 	private void RefreshTiles()
 	{
-		var formation = _landingChoice is not null && _firefight.LandingZone is null
-			? _firefight.LandingFormation(_landingChoice) : [];
 		var reachable = _firefight.GetReachableTiles(out var movementArea);
 		_movementBoundary.ClearSurfaces();
 		if (!_targetingBombardment && !_bombardmentIncoming)
@@ -1238,19 +1334,12 @@ public partial class BattleScene : Node3D
 			{
 				bool controlled = _firefight.ControlsSite(id);
 				view.SetSiteControl(controlled);
-				_siteMarkers[id].Refresh(TileView.ControlColor(controlled));
 				if (_hoveredTileId == id)
 					_tileIdentifier.Text = DescribeTile(view.Data);
 			}
 
 			if (_firefight.LandingZone is null)
-			{
-				view.InputRayPickable = _firefight.LandingFormation(view.Data).Count > 0;
-				view.SetColor(view.Data == _landingChoice ? new Color("ffd171")
-					: formation.Contains(view.Data) ? new Color("78e6b5")
-					: view.InputRayPickable ? new Color("3484cf") : view.BaseColor);
 				continue;
-			}
 
 			if (_targetingBombardment || _bombardmentIncoming)
 			{
@@ -1264,6 +1353,8 @@ public partial class BattleScene : Node3D
 			view.InputRayPickable = friendly || target || reachable.ContainsKey(id);
 			bool selected = friendly && _firefight.SelectedUnit?.Tile.Id == id;
 			view.SetColor(_inspection == Inspection.Site && id == _siteId ? new Color("ffd171")
+				: _arrivalTile?.Id == id ? new Color("78e6b5")
+				: _siteMarkers.TryGetValue(id, out var marker) && marker.Available ? new Color("3484cf")
 				: selected ? new Color(0.20f, 0.52f, 0.75f)
 				: target ? new Color(0.85f, 0.45f, 0.18f) : view.BaseColor);
 		}

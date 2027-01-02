@@ -16,7 +16,7 @@ internal sealed class UnitPresenter
 		new(-0.36f, 0, -0.37f), new(0.25f, 0, -0.37f)
 	];
 
-	private readonly Node3D[] _soldiers = new Node3D[Formation.Length];
+	private readonly Node3D[] _soldiers;
 	public UnitBadge Badge { get; }
 	private readonly Node3D _squad = new() { Name = "InfantrySquad" };
 	private readonly float _altitude;
@@ -25,6 +25,18 @@ internal sealed class UnitPresenter
 	public UnitPresenter(PackedScene infantry, TileView tile, bool isFriendly, UnitBadge badge)
 	{
 		_tile = tile;
+		_soldiers = PopulateSquad(_squad, infantry, isFriendly);
+		var hitbox = new BoxShape3D { Size = new Vector3(0.57f, 1.07f, 0.58f) };
+		var selectionArea = AddSelectionArea();
+		foreach (var offset in Formation)
+			AddHitbox(selectionArea, hitbox, offset + new Vector3(0, 0.46f, 0.06f));
+		Badge = badge;
+		Attach(tile);
+	}
+
+	internal static Node3D[] PopulateSquad(Node3D squad, PackedScene infantry, bool isFriendly)
+	{
+		var soldiers = new Node3D[Formation.Length];
 		var color = isFriendly ? new Color("4c69a0") : new Color("af5d42");
 		StandardMaterial3D faction = null;
 		for (int i = 0; i < Formation.Length; i++)
@@ -32,7 +44,7 @@ internal sealed class UnitPresenter
 			var soldier = infantry.Instantiate<Node3D>();
 			soldier.Name = $"Soldier{i + 1}";
 			soldier.Scale = Vector3.One * ModelScale;
-			_soldiers[i] = soldier;
+			soldiers[i] = soldier;
 			var rifleman = soldier.GetNode<MeshInstance3D>("Rifleman");
 			if (faction is null)
 			{
@@ -40,15 +52,9 @@ internal sealed class UnitPresenter
 				faction.AlbedoColor = color;
 			}
 			rifleman.SetSurfaceOverrideMaterial(1, faction);
-			_squad.AddChild(soldier);
+			squad.AddChild(soldier);
 		}
-
-		var hitbox = new BoxShape3D { Size = new Vector3(0.57f, 1.07f, 0.58f) };
-		var selectionArea = AddSelectionArea();
-		foreach (var offset in Formation)
-			AddHitbox(selectionArea, hitbox, offset + new Vector3(0, 0.46f, 0.06f));
-		Badge = badge;
-		Attach(tile);
+		return soldiers;
 	}
 
 	public UnitPresenter(PackedScene vehicle, TileView tile, string name, Vector3 bounds, UnitBadge badge, float altitude = 0f)
@@ -84,8 +90,7 @@ internal sealed class UnitPresenter
 	{
 		tile.AddChild(_squad);
 		tile.SetOccupied(true);
-		_squad.Basis = new Basis(new Quaternion(Vector3.Up, tile.Data.SurfaceNormal));
-		PlaceOnTile();
+		PlaceStartingModel(_squad, _soldiers, tile.Data, _altitude);
 	}
 
 	public void MoveTo(TileView tile, Vector3 previousCenter)
@@ -101,19 +106,23 @@ internal sealed class UnitPresenter
 	{
 		var normal = _tile.Data.SurfaceNormal;
 		_squad.Basis = Basis.LookingAt(direction.Slide(normal), normal, useModelFront: true);
-		PlaceOnTile();
+		PlaceOnTile(_squad, _soldiers, _tile.Data, _altitude);
 	}
 
-	private void PlaceOnTile()
+	internal static void PlaceStartingModel(Node3D model, Node3D[] soldiers, Systems.Tile tile, float altitude = 0f)
 	{
-		var normal = _tile.Data.SurfaceNormal;
-		var center = _tile.Data.Center;
-		_squad.Position = center + normal * _altitude;
-		for (int i = 0; i < _soldiers.Length; i++)
+		model.Basis = new Basis(new Quaternion(Vector3.Up, tile.SurfaceNormal));
+		PlaceOnTile(model, soldiers, tile, altitude);
+	}
+
+	private static void PlaceOnTile(Node3D model, Node3D[] soldiers, Systems.Tile tile, float altitude)
+	{
+		model.Position = tile.Center + tile.SurfaceNormal * altitude;
+		for (int i = 0; i < soldiers.Length; i++)
 		{
 			var offset = Formation[i];
-			var height = SurfaceHeight(_tile.Data, _squad.Basis * offset);
-			_soldiers[i].Position = offset + Vector3.Up * height;
+			var height = SurfaceHeight(tile, model.Basis * offset);
+			soldiers[i].Position = offset + Vector3.Up * height;
 		}
 	}
 

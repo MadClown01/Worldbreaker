@@ -224,6 +224,58 @@ public class BattleSelectionTest
 	}
 
 	[TestCase]
+	public async Task LandingPreviewKeepsTerrainAndMatchesDeployment() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var preview = scene.GetNode<Node3D>("LandingPreview");
+		var formation = preview.GetNode<Node3D>("Formation");
+		var hover = preview.GetNode<MeshInstance3D>("Hover").Mesh;
+		var selection = preview.GetNode<MeshInstance3D>("Selection").Mesh;
+		var site = scene.GetNode<TileView>("Tile_34");
+		var ground = (ShaderMaterial)site.GetNode<MeshInstance3D>("MeshInstance3D").GetActiveMaterial(0);
+		AssertBool(ground.GetShaderParameter("highlighted").AsBool()).IsFalse();
+		AssertBool(formation.Visible).IsFalse();
+		AssertInt(preview.GetNode<MeshInstance3D>("Perimeter").Mesh.GetSurfaceCount()).IsEqual(1);
+
+		using var motion = new InputEventMouseMotion { Position = camera.UnprojectPosition(site.ToGlobal(site.Data.Center)) };
+		camera.GetViewport().PushInput(motion, true);
+		var tree = scene.GetTree();
+		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+		await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+		AssertInt(hover.GetSurfaceCount()).IsEqual(1);
+		await ClickTile(camera, site);
+		AssertInt(hover.GetSurfaceCount()).IsEqual(0);
+		AssertInt(selection.GetSurfaceCount()).IsEqual(1);
+		AssertBool(ground.GetShaderParameter("highlighted").AsBool()).IsFalse();
+		AssertBool(formation.IsVisibleInTree()).IsTrue();
+		AssertInt(formation.FindChildren("*", "Area3D", owned: false).Count).IsEqual(0);
+		AssertInt(formation.GetNode<Node3D>("Infantry").GetChildCount()).IsEqual(5);
+		var gun = formation.GetNode<Node3D>("FieldGun");
+		AssertBool(gun.FindChildren("*", "MeshInstance3D", owned: false).Cast<MeshInstance3D>()
+			.All(mesh => mesh.Transparency > 0 && mesh.Transparency < 1)).IsTrue();
+
+		// Choose the tile under the projected gun, then return to the opening site.
+		var beacon = formation.GetNode<Node3D>("Beacon");
+		var initialBeacon = beacon.Position;
+		await ClickTile(camera, scene.GetNode<TileView>("Tile_32"));
+		AssertBool(beacon.Position.IsEqualApprox(initialBeacon)).IsFalse();
+		var trees = scene.GetNode<MeshInstance3D>("Tile_61/PineCenter");
+		await ClickTile(camera, scene.GetNode<TileView>("Area3D"));
+		AssertBool(trees.Visible).IsFalse();
+		await ClickTile(camera, site);
+		AssertBool(trees.Visible).IsTrue();
+		var infantryPosition = formation.GetNode<Node3D>("Infantry").GlobalPosition;
+		var gunPosition = gun.GlobalPosition;
+		var tankPosition = formation.GetNode<Node3D>("Harrow").GlobalPosition;
+		scene.GetNode<Button>("BattleHud/LandingPanel/Details/Deploy").EmitSignal(BaseButton.SignalName.Pressed);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		AssertBool(scene.HasNode("LandingPreview")).IsFalse();
+		AssertBool(scene.GetNode<Node3D>("Area3D/InfantrySquad").GlobalPosition.IsEqualApprox(infantryPosition)).IsTrue();
+		AssertBool(scene.GetNode<Node3D>("Tile_32/FieldGun").GlobalPosition.IsEqualApprox(gunPosition)).IsTrue();
+		AssertBool(scene.GetNode<Node3D>("Tile_35/MediumTank").GlobalPosition.IsEqualApprox(tankPosition)).IsTrue();
+	}, autoDeploy: false);
+
+	[TestCase]
 	public async Task EveryLandingOptionHasLandRouteToEveryEnemyCity() => await WithBattle(scene =>
 	{
 		var tiles = scene.GetChildren().OfType<TileView>().ToDictionary(view => view.Data.Id);
@@ -545,6 +597,50 @@ public class BattleSelectionTest
 			await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 			await tree.ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
 		}
+	});
+
+	[TestCase]
+	public async Task SwitchingSitesPreviewsActualArrivalAndClearsAfterProduction() => await WithBattle(async scene =>
+	{
+		var camera = scene.GetNode<BattleCamera>("Camera3D");
+		var hud = scene.GetNode<CanvasLayer>("BattleHud");
+		var city = scene.GetNode<TileView>("Tile_62");
+		var tree = scene.GetTree();
+		using var unlimited = new InputEventKey { PhysicalKeycode = Key.Key0, Pressed = true };
+		camera.GetViewport().PushInput(unlimited, true);
+		for (int i = 0; i < 2; i++)
+		{
+			camera.FocusOn(scene.GlobalPosition, city.Data.SurfaceNormal);
+			hud.GetNode<Button>("FleetAbilities/Abilities/BombardmentButton").ButtonPressed = true;
+			await ClickTile(camera, city);
+			await tree.ToSignal(tree.CreateTimer(0.55), SceneTreeTimer.SignalName.Timeout);
+		}
+		AssertBool(city.HasNode("InfantrySquad")).IsFalse();
+		var infantry = scene.GetNode<TileView>("Area3D");
+		camera.FocusOn(scene.GlobalPosition, infantry.Data.SurfaceNormal + city.Data.SurfaceNormal);
+		await ClickTile(camera, infantry);
+		await ClickTile(camera, city, MouseButton.Right);
+		AssertBool(city.HasNode("InfantrySquad")).IsTrue();
+
+		var marker = hud.GetNode<IncomeMarker>("CityMarkers/City_62");
+		var landing = hud.GetNode<IncomeMarker>("CityMarkers/LandingMarker");
+		var point = camera.ProjectPosition(marker.GetGlobalRect().GetCenter(), 6);
+		await Click(camera, point);
+		AssertBool(marker.Available && marker.Selected && landing.Available).IsTrue();
+		var choices = hud.GetNode<HBoxContainer>("UnitCard/Details/DeploymentSites");
+		AssertBool(choices.IsVisibleInTree()).IsTrue();
+		var arrival = hud.GetNode<Label>("Arrival");
+		var details = hud.GetNode<Label>("UnitCard/Details/CombatStats");
+		AssertString(details.Text).IsEqual("Arrival · Tile 41");
+		choices.GetNode<Button>("Site_34").EmitSignal(BaseButton.SignalName.Pressed);
+		AssertBool(landing.Selected && !marker.Selected).IsTrue();
+		AssertString(details.Text).IsEqual("Arrival · Tile 31");
+		AssertBool(arrival.Visible).IsTrue();
+		AssertBool(arrival.GetGlobalRect().HasPoint(camera.UnprojectPosition(infantry.ToGlobal(infantry.Data.Center)))).IsTrue();
+		choices.GetNode<Button>("Site_62").EmitSignal(BaseButton.SignalName.Pressed);
+		hud.GetNode<Button>("UnitCard/Details/ProduceButton").EmitSignal(BaseButton.SignalName.Pressed);
+		AssertBool(scene.GetNode<TileView>("Tile_41").HasNode("InfantrySquad")).IsTrue();
+		AssertBool(choices.Visible || arrival.Visible || landing.Available || marker.Available).IsFalse();
 	});
 
 	[TestCase]

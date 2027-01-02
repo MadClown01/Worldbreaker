@@ -133,18 +133,19 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 			_friendlySites.Remove(tile.Id);
 	}
 
-	public Tile ProductionSite => !_productionSkipped && CanUseFriendlyProduction
-		&& ProductionCosts.Values.Any(cost => Requisition >= cost)
-		? Sites(true).FirstOrDefault(site => FindSpawnTile(site) is not null) : null;
+	public Tile ProductionSite => _productionSkipped ? null
+		: Sites(true).FirstOrDefault(site => PreviewDeployment(site.Id) is not null);
 
 	public bool HasProductionOrder => ProductionSite is not null;
-	private bool CanUseFriendlyProduction => CanEndTurn && !ProductionUsed;
 
 	public static int GetProductionCost(UnitKind kind) => ProductionCosts[kind];
 
-	public bool CanProduce(int siteId, UnitKind kind) => CanUseFriendlyProduction && ControlsSite(siteId)
-		&& ProductionCosts.TryGetValue(kind, out int cost) && Requisition >= cost
-		&& FindSpawnTile(board[siteId]) is not null;
+	// Every recruit uses the same adjacent land tile, including aircraft.
+	public Tile PreviewDeployment(int siteId) => CanEndTurn && !ProductionUsed && ControlsSite(siteId)
+		&& ProductionCosts.Values.Any(cost => Requisition >= cost) ? FindSpawnTile(board[siteId]) : null;
+
+	public bool CanProduce(int siteId, UnitKind kind) => ProductionCosts.TryGetValue(kind, out int cost)
+		&& Requisition >= cost && PreviewDeployment(siteId) is not null;
 
 	public void WaitForProduction()
 	{

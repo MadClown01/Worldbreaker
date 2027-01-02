@@ -4,7 +4,8 @@ Current rules and controls for a single invasion. See [game design](GAME_DESIGN.
 
 ## Battlefield and camera
 
-- Select a blue landing zone at least two steps from each enemy city. Gold marks the selected tile and green previews three free adjacent land tiles for the starting units. Click Deploy or press Enter to land. Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
+- Select a tile inside a cyan perimeter, at least two steps from each enemy city. White outlines the valid tile under the pointer. A gold outline and beacon mark your selection. Check the translucent starting formation, then click Deploy or press Enter to land.
+- Left-drag orbits the planet, W/S changes latitude, A/D changes longitude and the mouse wheel zooms.
 - Hold E or middle-drag down to increase tilt to 75°. Hold Q or middle-drag up to reduce tilt. Backspace restores the top-down view at the same location and zoom.
 - Releasing a moving drag lets the view coast and slow to a stop. A new drag stops the coast.
 - Hovering over a tile shows its number and terrain, including pine forest where present. Hexagons and pentagons share one sequence starting at 0, assigned in planet generation order.
@@ -38,9 +39,10 @@ Current rules and controls for a single invasion. See [game design](GAME_DESIGN.
 
 ## Landing zone, cities and production
 
-- The selected landing zone has an LZ marker, a beacon and a dashed faction outline. Each city (30, 43 and 62) starts with an enemy Line Infantry squad. These squads hold position and defend up to two tiles away. On the first player turn their overwatch also triggers on movement within range.
+- Cities and the landing zone share a drop icon and dashed faction outline. The adjacent diamond shows city income. Each city (30, 43 and 62) starts with an enemy Line Infantry squad. These squads hold position and defend up to two tiles away. On the first player turn their overwatch also triggers on movement within range.
 - Stop a unit on a city or landing zone to capture it. Control persists until recapture. A side loses when it has neither live units nor controlled sites.
 - Each side receives 10 requisition per turn plus 5 per controlled city. The landing zone adds no income. Unspent requisition carries over. Hover over the balance for a breakdown.
-- Each side can deploy one unit per turn across all its sites. Select a controlled site or use Open production on its occupying unit. Skip Production (Space) dismisses the prompt for this turn. You can still produce manually.
+- Each side can deploy one unit per turn across all its sites. Click a drop icon, select an empty site or use Open production on its occupying unit. Skip Production (Space) dismisses the prompt for this turn. You can still produce manually.
+- Switch deployment points using the highlighted sites or numbered tile buttons. Gold shows the selected site and green marks the arrival tile. The camera centres on the pair.
 - Assault Infantry and Line Infantry cost 10 each. Field Guns, Harrows and Kestrels cost 30. The enemy recruits Assault Infantry at the end of its turn.
 - Reinforcements arrive on a free adjacent passable tile, excluding opposing sites and the live generator. They start with 0 AP and can act on their side’s next turn.

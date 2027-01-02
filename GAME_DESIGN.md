@@ -27,7 +27,7 @@ See the [current prototype](PROTOTYPE.md) for playable rules and controls. The f
 
 ### Reinforcements
 
-- The fleet supplies reinforcements through controlled cities and the landing zone. Players need to see who controls each site and which sites can accept troops.
+- The fleet supplies reinforcements through controlled cities and the landing zone. See [HUD requirements](HUD.md) for what players need to know when choosing a site.
 - Losing the ground force is recoverable while a deployment point remains. A failed invasion carries no campaign penalty.
 - In the current design, developing infrastructure on the planet unlocks more powerful units.
 - Before deploying, players need to see the infrastructure required to unlock stronger units.

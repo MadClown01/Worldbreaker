@@ -588,9 +588,15 @@ public class FirefightTest
 		fight.ResolveEnemyAttack();
 		fight.FinishEnemyTurn();
 		AssertBool(fight.CanProduce(2, Firefight.UnitKind.Infantry)).IsFalse();
+		AssertBool(fight.PreviewDeployment(2) is null).IsTrue();
 		fight.ClickTile(0);
 		fight.ClickTile(2);
+		var preview = fight.PreviewDeployment(2);
+		AssertInt(preview.Id).IsEqual(0);
+		AssertInt(fight.PreviewDeployment(91).Id).IsEqual(3);
 		var recruit = fight.Produce(2, Firefight.UnitKind.Infantry);
+		AssertBool(recruit.Tile == preview).IsTrue();
+		AssertBool(fight.PreviewDeployment(91) is null).IsTrue();
 		AssertInt(recruit.Tile.Id).IsEqual(0);
 		AssertInt(fight.Requisition).IsEqual(10);
 		AssertBool(fight.CanProduce(91, Firefight.UnitKind.Infantry)).IsFalse();
