@@ -1,4 +1,4 @@
-# Unit identification roadmap
+# Worldbreaker roadmap
 
 Replace floating unit text with tactical badges. At normal zoom, players should be able to pick out unit types, sides, wounded units and units with legal orders in a crowded line without reading names. Keep combat, turn order and camera controls unchanged.
 
@@ -28,15 +28,22 @@ Replace floating unit text with tactical badges. At normal zoom, players should 
 
 Run the [five-minute smoke test](BACKLOG.md#five-minute-smoke-test-in-godot) after the regression suite.
 
-Use the [playtesting questions](PLAYTESTING.md) after an uncoached invasion.
+## 4. Share a playable build with friends
 
-## 4. Make badges work around the globe
+After the turn smoke test, find out whether friends can play an invasion on their own and what makes them want to try again.
+
+- [ ] Export a versioned desktop build for the platforms friends use. Include brief launch instructions, controls, the victory condition and a way to send feedback.
+- [ ] Test the packaged build on a machine without the project or Godot editor. Verify that a player can start a battle, reach victory or defeat, quit and play again.
+- [ ] Share the build privately. Use the [playtesting questions](PLAYTESTING.md) after the invasion.
+- [ ] Review the [backlog](BACKLOG.md) after playtesting and prioritise the next stage.
+
+## 5. Make badges work around the globe
 
 - [ ] Use [BattleCamera.Size](scripts/BattleCamera.cs) for the orthographic zoom bands. Start with full badges below 9, compact 24 px faction icons from 9 to below 14 and minimal faction markers at 14–15. Preserve selection at every zoom. Tune against projected tile spacing.
 - [ ] Cull offscreen and far-side units before drawing or hit testing. Test visibility at the tile surface so raised icons cannot peek through the planet. Check both poles, the horizon, pentagons, camera coast and impact shake.
 - [ ] When markers overlap, prefer the selected unit, then the nearer visible tile, then stable unit ID. Compact before hiding lower-priority markers. Keep hidden markers out of picking and restore them as space opens up.
 
-## 5. Connect input and combat feedback
+## 6. Connect input and combat feedback
 
 - [ ] Set badge visuals and tooltips to ignore GUI mouse events. Resolve visible badge rectangles in draw order, topmost first, for both hover and click. Pass the owning tile through the existing selection and order handlers before falling back to world raycasts.
 - [ ] Preserve HUD priority, drag detection and surface-only orbital targeting. Left-click selects or inspects. Right-click uses the existing order checks. Verify that dragging from a badge never issues an order.
@@ -44,13 +51,13 @@ Use the [playtesting questions](PLAYTESTING.md) after an uncoached invasion.
 - [ ] Check that the attack preview stays clear of badges and tooltips as badge picking and tooltips are added.
 - [ ] Show a brief flash and floating HP loss at impact. Use actual HP lost for incoming fire, outgoing fire and bombardment. Keep lethal feedback alive independently of the removed badge. Verify one effect per hit, including overkill.
 
-## 6. Add details on demand
+## 7. Add details on demand
 
 - [ ] Hovering either the model or badge shows type, side, current and maximum HP, range in tiles, friendly AP and weapon status. Distinguish fired from out of AP. Keep the existing tile number visible, clamp the tooltip to the viewport and hide it during drags.
 - [ ] Extend `BattleHud/UnitCard` with a larger unit illustration, the same details and available orders or inspection-only status. Preserve `Details/Title`, `Details/Health`, deployment point inspection and `Details/ProduceButton`. Keep enemy information consistent with what the battle already reveals.
 - [ ] Check that an inspected unit can differ from the unit accepting orders. Refresh the card after movement, attacks, cycling and turn changes. Close it when the inspected unit dies.
 
-## 7. Verify and document
+## 8. Verify and document
 
 - [ ] Extend [BattleSelectionTest](tests/BattleSelectionTest.cs) for badge clicks, HUD priority and bombardment. Retain the existing deployment and combat tests.
 - [ ] In Godot, compare a crowded line at close, normal, far and maximum zoom. Check side recognition in greyscale and verify that no hidden marker intercepts input. At normal zoom, identify wounded units and units with orders before opening a tooltip.

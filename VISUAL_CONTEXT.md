@@ -90,6 +90,8 @@ Use [Badger](concept-art/field-gun-02-badger.png) as the approved reference. The
 
 Use [04 Bastion × Harrow](concept-art/medium-tank-04-bastion-harrow.png) as the approved modelling reference. [Model](assets/medium_tank.glb) · [Prefab](prefabs/medium_tank.tscn)
 
+Earlier concepts include [01 Bastion](concept-art/medium-tank-01-bastion.png), [02 Ossuary](concept-art/medium-tank-02-ossuary.png) and [03 Harrow](concept-art/medium-tank-03-harrow.png).
+
 - **Silhouette.** Taper the armoured cheeks towards the long cannon and ribbed mantlet. Wrap the swept gill vents onto the turret shoulders so they remain visible from above.
 - **Materials.** Pick out the edges of satin gunmetal and recess a narrow red visor beneath the brow.
 - **Faction cues.** Carry twin blue invader stripes across the turret roof and side skirts so they read from above.

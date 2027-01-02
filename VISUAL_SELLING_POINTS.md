@@ -1,6 +1,6 @@
 # Worldbreaker visual selling points
 
-Use these scenes to plan screenshots, trailers and art reviews alongside the [visual direction](VISUAL_CONTEXT.md). They are targets for future captures. Use footage from the actual build when showing gameplay.
+Use these scenes to plan screenshots, trailers and art reviews alongside the [visual direction](VISUAL_CONTEXT.md). See [market research](MARKET_RESEARCH.md) for the intended audience and competing games. The scenes below are targets for future captures. Use footage from the actual build when showing gameplay.
 
 - **An entire planetary war visible from orbit.** Pull back from a contested city until the front curves around the globe and the fleet comes into view.
 - **Artillery illuminating the battlefield.** Follow a Field Gun shell as its light passes over the troops and terrain below. Keep the target in frame through impact.

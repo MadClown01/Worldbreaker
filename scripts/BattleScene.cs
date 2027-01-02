@@ -92,6 +92,7 @@ public partial class BattleScene : Node3D
 	private Label _unitCardHp;
 	private Label _unitCardCombatStats;
 	private Label _turnLabel;
+	private Label _objectiveLabel;
 	private Label _requisitionLabel;
 	private Button _endTurnButton;
 	private Button _waitButton;
@@ -150,6 +151,7 @@ public partial class BattleScene : Node3D
 		AddOrderPreview();
 
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
+		_objectiveLabel = GetNode<Label>("BattleHud/ObjectivePanel/Details/Objective");
 		_requisitionLabel = GetNode<Label>("BattleHud/RequisitionLabel");
 		_tileIdentifier = GetNode<Label>("BattleHud/TileIdentifier");
 		_unitCard = GetNode<Control>("BattleHud/UnitCard");
@@ -1237,6 +1239,7 @@ public partial class BattleScene : Node3D
 		_turnLabel.Text = landing ? "Choose a landing zone"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
 			: "Your Turn";
+		_objectiveLabel.Text = $"Capture all rebel cities ({_firefight.RebelCityCount} remaining)";
 		_requisitionLabel.Text = $"◆ Requisition: {_firefight.Requisition} (+{_firefight.RequisitionPerTurn}/turn)";
 		_requisitionLabel.TooltipText = $"Fleet income  +{Firefight.FleetRequisition}\n"
 			+ $"Cities ({_firefight.ControlledCityCount} × {Firefight.CityRequisition})  +{_firefight.CityIncome}\n"
