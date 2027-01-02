@@ -236,10 +236,32 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 17
 text = "Arrival"
 
+[node name="ObjectivePanel" type="PanelContainer" parent="BattleHud"]
+offset_left = 20.0
+offset_top = 20.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_fleet")
+
+[node name="Details" type="VBoxContainer" parent="BattleHud/ObjectivePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="BattleHud/ObjectivePanel/Details"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+text = "Mission Objective:"
+
+[node name="Objective" type="Label" parent="BattleHud/ObjectivePanel/Details"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 16
+
 [node name="TileIdentifier" type="Label" parent="BattleHud"]
 visible = false
 offset_left = 20.0
-offset_top = 18.0
+offset_top = 104.0
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0.08, 0.09, 0.1, 1)
 theme_override_constants/outline_size = 4

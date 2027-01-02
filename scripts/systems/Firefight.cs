@@ -112,6 +112,7 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 	public bool ProductionUsed { get; private set; }
 	public int Requisition { get; private set; } = FleetRequisition;
 	public int ControlledCityCount => _cities.Count(city => ControlsSite(city.Id));
+	public int RebelCityCount => _cities.Length - ControlledCityCount;
 	public int CityIncome => CityRequisition * ControlledCityCount;
 	public int RequisitionPerTurn => FleetRequisition + CityIncome;
 	public bool IsSite(int id) => LandingZone?.Id == id || board[id].Terrain == TerrainType.City;
@@ -509,7 +510,7 @@ public sealed class Firefight(Tile enemyTile, IReadOnlyDictionary<int, Tile> boa
 			return false;
 
 		_openingPlayerTurn = false;
-		_enemyRequisition += FleetRequisition + CityRequisition * (_cities.Length - ControlledCityCount);
+		_enemyRequisition += FleetRequisition + CityRequisition * RebelCityCount;
 		DeselectFriendly();
 		foreach (var enemy in EnemyUnits.Where(unit => unit.IsAlive).ToArray())
 		{

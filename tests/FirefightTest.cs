@@ -170,10 +170,12 @@ public class FirefightTest
 		fight.ClickTile(1);
 		fight.ClickTile(2);
 		AssertInt(fight.RequisitionPerTurn).IsEqual(15);
+		AssertInt(fight.RebelCityCount).IsEqual(0);
 		fight.TryEndPlayerTurn();
 		fight.ResolveEnemyAttack();
 		AssertInt(fight.Enemy.Tile.Id).IsEqual(1);
 		AssertBool(fight.ControlsSite(1)).IsFalse();
+		AssertInt(fight.RebelCityCount).IsEqual(1);
 		AssertInt(fight.CityIncome).IsEqual(0);
 		fight.FinishEnemyTurn();
 		AssertInt(fight.Requisition).IsEqual(20);
