@@ -6,7 +6,7 @@ Repeat after significant changes and before signing off a milestone.
 
 - [ ] Start a battle and identify friendly and enemy units at normal zoom.
 - [ ] Move one tile and fire. Check AP, the shot indicator and visible enemy HP loss.
-- [ ] Skip another unit, manually reselect it and produce infantry. Check selection and readiness after each action.
+- [ ] Skip another unit and manually reselect it. Move a unit onto a deployment site, then click its tile again and produce infantry. Check selection and readiness after each action.
 - [ ] End the turn, watch enemy actions and confirm incoming fire reduces friendly HP. Confirm control returns and identify which units can act.
 - [ ] Rotate and zoom the planet. Check that selection stays clear and badges remain readable.
 

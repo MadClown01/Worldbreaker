@@ -78,7 +78,6 @@ public partial class BattleScene : Node3D
 	private CanvasLayer _pauseMenu;
 	private Button _resumeButton;
 	private Button _deployButton;
-	private Button _siteButton;
 	private HBoxContainer _deploymentSites;
 	private readonly Dictionary<int, Button> _siteChoices = new();
 	private Label _arrivalLabel;
@@ -92,7 +91,6 @@ public partial class BattleScene : Node3D
 	private Label _unitCardTitle;
 	private Label _unitCardHp;
 	private Label _unitCardCombatStats;
-	private Label _objectiveLabel;
 	private Label _turnLabel;
 	private Label _requisitionLabel;
 	private Button _endTurnButton;
@@ -151,7 +149,6 @@ public partial class BattleScene : Node3D
 		AddGenerator(tiles[GeneratorTileId]);
 		AddOrderPreview();
 
-		_objectiveLabel = GetNode<Label>("BattleHud/ObjectivePanel/Details/Objective");
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
 		_requisitionLabel = GetNode<Label>("BattleHud/RequisitionLabel");
 		_tileIdentifier = GetNode<Label>("BattleHud/TileIdentifier");
@@ -159,8 +156,6 @@ public partial class BattleScene : Node3D
 		_attackPreview = new AttackPreview { Name = "AttackPreview" };
 		_unitCard.AddSibling(_attackPreview);
 		_attackPreview.Configure(_unitCard);
-		_siteButton = _unitCard.GetNode<Button>("Details/SiteButton");
-		_siteButton.Pressed += () => InspectSite(_firefight.GetUnit(_inspectedUnitId).Tile.Id);
 		_unitCardTitle = _unitCard.GetNode<Label>("Details/Title");
 		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
 		_unitCardCombatStats = _unitCard.GetNode<Label>("Details/CombatStats");
@@ -624,14 +619,16 @@ public partial class BattleScene : Node3D
 		}
 		if (tile == _firefight.LandingZone)
 			return $"Tile {tile.Id} · Landing zone\n" + (_firefight.ControlsSite(tile.Id)
-				? "Click the drop icon to deploy." : "Enemy controlled · End movement here to capture.");
+				? "Click the drop icon or click a selected unit again to deploy."
+				: "Enemy controlled · End movement here to capture.");
 		if (tile.Terrain == TerrainType.City)
 		{
 			if (_firefight.LandingZone is null)
 				return $"Tile {tile.Id} · Enemy city\nLand at least 2 steps away.";
 			bool friendly = _firefight.ControlsSite(tile.Id);
 			string owner = friendly ? "You control this city" : "Enemy controlled";
-			string hint = friendly ? "Click the drop icon to deploy." : "End movement here to capture.";
+			string hint = friendly ? "Click the drop icon or click a selected unit again to deploy."
+				: "End movement here to capture.";
 			return $"Tile {tile.Id} · City · {owner}\n+{Firefight.CityRequisition} requisition per turn\n{hint}";
 		}
 		string terrain = tile.Terrain == TerrainType.Grass ? "Grassland" : tile.Terrain.ToString();
@@ -778,7 +775,8 @@ public partial class BattleScene : Node3D
 			.FirstOrDefault(unit => unit.IsAlive && unit.Tile.Id == tileId);
 		bool switchingSite = _inspection == Inspection.Site && _firefight.ControlsSite(_siteId)
 			&& _firefight.ControlsSite(tileId) && tileId != _siteId;
-		if (_firefight.IsSite(tileId) && (unit is null || switchingSite))
+		bool reselectingUnit = _inspection == Inspection.Unit && unit?.Id == _inspectedUnitId;
+		if (_firefight.IsSite(tileId) && (unit is null || reselectingUnit || switchingSite))
 		{
 			InspectSite(tileId);
 			return;
@@ -1239,7 +1237,6 @@ public partial class BattleScene : Node3D
 		_turnLabel.Text = landing ? "Choose a landing zone"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
 			: "Your Turn";
-		_objectiveLabel.Text = $"Capture all rebel cities ({_firefight.RebelCityCount} remaining)";
 		_requisitionLabel.Text = $"◆ Requisition: {_firefight.Requisition} (+{_firefight.RequisitionPerTurn}/turn)";
 		_requisitionLabel.TooltipText = $"Fleet income  +{Firefight.FleetRequisition}\n"
 			+ $"Cities ({_firefight.ControlledCityCount} × {Firefight.CityRequisition})  +{_firefight.CityIncome}\n"
@@ -1369,7 +1366,6 @@ public partial class BattleScene : Node3D
 			return;
 
 		var unit = _inspection == Inspection.Unit ? _firefight.GetUnit(_inspectedUnitId) : null;
-		_siteButton.Visible = unit is { IsAlive: true, IsFriendly: true } && _firefight.ControlsSite(unit.Tile.Id);
 		if (_inspection == Inspection.Site)
 			return;
 

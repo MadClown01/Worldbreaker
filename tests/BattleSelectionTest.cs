@@ -677,7 +677,6 @@ public class BattleSelectionTest
 	{
 		var camera = scene.GetNode<BattleCamera>("Camera3D");
 		var hud = scene.GetNode<CanvasLayer>("BattleHud");
-		var objective = hud.GetNode<Label>("ObjectivePanel/Details/Objective");
 		var city = scene.GetNode<TileView>("Tile_62");
 		var tree = scene.GetTree();
 		using var unlimited = new InputEventKey { PhysicalKeycode = Key.Key0, Pressed = true };
@@ -690,16 +689,22 @@ public class BattleSelectionTest
 			await tree.ToSignal(tree.CreateTimer(0.55), SceneTreeTimer.SignalName.Timeout);
 		}
 		AssertBool(city.HasNode("InfantrySquad")).IsFalse();
-		AssertString(objective.Text).IsEqual("Capture all rebel cities (3 remaining)");
 		var infantry = scene.GetNode<TileView>("Area3D");
 		camera.FocusOn(scene.GlobalPosition, infantry.Data.SurfaceNormal + city.Data.SurfaceNormal);
 		await ClickTile(camera, infantry);
 		await ClickTile(camera, city, MouseButton.Right);
 		AssertBool(city.HasNode("InfantrySquad")).IsTrue();
-		AssertString(objective.Text).IsEqual("Capture all rebel cities (2 remaining)");
 
 		var marker = hud.GetNode<IncomeMarker>("CityMarkers/City_62");
 		var landing = hud.GetNode<IncomeMarker>("CityMarkers/LandingMarker");
+		var title = hud.GetNode<Label>("UnitCard/Details/Title");
+		await ClickTile(camera, city);
+		AssertString(title.Text).IsEqual("Assault Infantry");
+		await ClickTile(camera, city);
+		AssertString(title.Text).IsEqual("City · Tile 62");
+		AssertBool(marker.Selected).IsTrue();
+		await ClickTile(camera, city);
+		AssertString(title.Text).IsEqual("Assault Infantry");
 		var point = camera.ProjectPosition(marker.GetGlobalRect().GetCenter(), 6);
 		await Click(camera, point);
 		AssertBool(marker.Available && marker.Selected && landing.Available).IsTrue();
@@ -737,12 +742,6 @@ public class BattleSelectionTest
 		AssertBool(deploy.Disabled).IsTrue();
 
 		var zone = scene.GetNode<TileView>("Tile_32");
-		var title = hud.GetNode<Label>("ObjectivePanel/Details/Title");
-		var objective = hud.GetNode<Label>("ObjectivePanel/Details/Objective");
-		AssertString(title.Text).IsEqual("Mission Objective:");
-		AssertBool(title.GetThemeFontSize("font_size") > objective.GetThemeFontSize("font_size")).IsTrue();
-		AssertBool(objective.IsVisibleInTree()).IsTrue();
-		AssertString(objective.Text).IsEqual("Capture all rebel cities (3 remaining)");
 		camera.FocusOn(scene.GlobalPosition, zone.Data.SurfaceNormal);
 		await ClickTile(camera, zone);
 		AssertBool(deploy.Disabled).IsFalse();
@@ -755,9 +754,11 @@ public class BattleSelectionTest
 		AssertBool(marker.FactionColor.B > marker.FactionColor.R).IsTrue();
 		await ClickTile(camera, zone, MouseButton.Right);
 		AssertBool(zone.HasNode("InfantrySquad")).IsTrue();
-		var open = hud.GetNode<Button>("UnitCard/Details/SiteButton");
-		AssertBool(open.IsVisibleInTree()).IsTrue();
-		open.EmitSignal(BaseButton.SignalName.Pressed);
+		var cardTitle = hud.GetNode<Label>("UnitCard/Details/Title");
+		AssertString(cardTitle.Text).IsEqual("Assault Infantry");
+		await ClickTile(camera, zone);
+		AssertString(cardTitle.Text).IsEqual("Landing zone · Tile 32");
+		AssertBool(marker.Selected).IsTrue();
 		var produce = hud.GetNode<Button>("UnitCard/Details/ProduceButton");
 		AssertBool(produce.IsVisibleInTree() && !produce.Disabled).IsTrue();
 		produce.EmitSignal(BaseButton.SignalName.Pressed);

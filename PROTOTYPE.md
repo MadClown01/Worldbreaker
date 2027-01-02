@@ -42,10 +42,9 @@ Current rules and controls for a single invasion. See [game design](GAME_DESIGN.
 
 - Cities and the landing zone share a drop icon and dashed faction outline. The adjacent diamond shows city income. Each city (30, 43 and 62) starts with an enemy Line Infantry squad. These squads hold position and defend up to two tiles away. On the first player turn their overwatch also triggers on movement within range.
 - Stop a unit on a city or landing zone to capture it. Control persists until recapture. A side loses when it has neither live units nor controlled sites.
-- The Mission Objective panel shows how many cities the rebels still control, starting before deployment. Recaptures increase the count.
 - The after-action report shows the outcome and units lost on each side. Click Restart or press Enter to return to landing selection.
 - Each side receives 10 requisition per turn plus 5 per controlled city. The landing zone adds no income. Unspent requisition carries over. Hover over the balance for a breakdown.
-- Each side can deploy one unit per turn across all its sites. Click a drop icon, select an empty site or use Open production on its occupying unit. Skip Production (Space) dismisses the prompt for this turn. You can still produce manually.
+- Each side can deploy one unit per turn across all its sites. Click a drop icon, an empty site, or the tile of an already selected unit standing on a site to open production. Skip Production (Space) dismisses the prompt for this turn. You can still produce manually.
 - Switch deployment points using the highlighted sites or numbered tile buttons. Gold shows the selected site and green marks the arrival tile. Opening production and selecting a deployment point keep the current camera view.
 - Assault Infantry and Line Infantry cost 10 each. Field Guns, Harrows and Kestrels cost 30. The enemy recruits Assault Infantry at the end of its turn.
 - Reinforcements arrive on the producing city or landing zone if its tile is free. Otherwise they use a free adjacent passable tile, excluding opposing sites and the live generator. They start with 0 AP and can act on their side’s next turn.
