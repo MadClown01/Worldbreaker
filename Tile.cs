@@ -21,7 +21,7 @@ namespace Worldbreaker.UI
 		private StandardMaterial3D _needles;
 		private MeshInstance3D _cityCenter;
 		private MeshInstance3D _cityPaving;
-		private StandardMaterial3D _cityOutline;
+		private StandardMaterial3D _siteOutline;
 
 		public void Setup(TileModel data, Vector3 sunlight = default) => Setup(data, sunlight, null);
 
@@ -89,18 +89,7 @@ namespace Worldbreaker.UI
 			else if (data.Terrain == TerrainType.City)
 			{
 				(_cityCenter, _cityPaving) = CityMesh.AddDistricts(this);
-				_cityOutline = new StandardMaterial3D
-				{
-					ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-					CullMode = BaseMaterial3D.CullModeEnum.Disabled
-				};
-				AddChild(new MeshInstance3D
-				{
-					Name = "CityOutline",
-					Mesh = CityMesh.BuildOutline(data, FaceScale),
-					MaterialOverride = _cityOutline,
-					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-				});
+				AddOutline("CityOutline");
 			}
 			else if (data.Terrain == TerrainType.Mountain)
 			{
@@ -115,9 +104,51 @@ namespace Worldbreaker.UI
 
 		public static Color ControlColor(bool friendly) => friendly ? new Color("559eff") : new Color("ff6545");
 
-		public void SetCityControl(bool friendly)
+		private void AddOutline(string name)
 		{
-			_cityOutline.AlbedoColor = ControlColor(friendly);
+			_siteOutline = new StandardMaterial3D
+			{
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				CullMode = BaseMaterial3D.CullModeEnum.Disabled
+			};
+			AddChild(new MeshInstance3D
+			{
+				Name = name,
+				Mesh = CityMesh.BuildOutline(Data, FaceScale),
+				MaterialOverride = _siteOutline,
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+			});
+		}
+
+		public void MarkLandingZone()
+		{
+			AddOutline("LandingOutline");
+			var up = Data.SurfaceNormal;
+			var axis = (Data.Vertices[0] - Data.Center).Slide(up).Normalized();
+			var frame = new Basis(axis, up, axis.Cross(up));
+			var beacon = new Node3D
+			{
+				Name = "LandingZone",
+				Transform = new Transform3D(frame, Data.Center.Lerp(Data.Vertices[0], 0.72f))
+			};
+			AddChild(beacon);
+			beacon.AddChild(new MeshInstance3D
+			{
+				Mesh = new CylinderMesh { TopRadius = 0.045f, BottomRadius = 0.095f, Height = 0.48f },
+				Position = Vector3.Up * 0.24f,
+				MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("243449") }
+			});
+			beacon.AddChild(new MeshInstance3D
+			{
+				Mesh = new CylinderMesh { TopRadius = 0.085f, BottomRadius = 0.085f, Height = 0.16f },
+				Position = Vector3.Up * 0.53f,
+				MaterialOverride = _siteOutline
+			});
+		}
+
+		public void SetSiteControl(bool friendly)
+		{
+			_siteOutline.AlbedoColor = ControlColor(friendly);
 		}
 
 		public void SetOccupied(bool occupied)

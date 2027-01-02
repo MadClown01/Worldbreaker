@@ -75,7 +75,7 @@ public class FirefightTest
 		AssertBool(fight.ClickTile(city.Id)).IsTrue();
 		AssertInt(fight.Friendly.Hp).IsEqual(lethal ? 0 : 7);
 		AssertInt(fight.Friendly.Tile.Id).IsEqual(lethal ? crossing.Id : city.Id);
-		AssertBool(fight.ControlsCity(city.Id)).IsEqual(!lethal);
+		AssertBool(fight.ControlsSite(city.Id)).IsEqual(!lethal);
 		AssertBool(fight.Enemy.CanOverwatch).IsFalse();
 		AssertBool(fight.FriendlySelected).IsFalse();
 	}
@@ -137,14 +137,14 @@ public class FirefightTest
 		tiles[1].NeighborIds.AddRange([0, 2]);
 		tiles[2].NeighborIds.Add(1);
 		tiles[1].Terrain = tiles[2].Terrain = TerrainType.City;
-		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4], tiles[5]);
+		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4]);
 		AssertInt(fight.RequisitionPerTurn).IsEqual(10);
 		AssertBool(fight.ClickTile(0)).IsTrue();
 		if (stopAtFirstCity)
 			AssertBool(fight.ClickTile(1)).IsTrue();
 		AssertBool(fight.ClickTile(2)).IsTrue();
-		AssertBool(fight.ControlsCity(1)).IsEqual(stopAtFirstCity);
-		AssertBool(fight.ControlsCity(2)).IsTrue();
+		AssertBool(fight.ControlsSite(1)).IsEqual(stopAtFirstCity);
+		AssertBool(fight.ControlsSite(2)).IsTrue();
 		AssertInt(fight.Requisition).IsEqual(10);
 		AssertInt(fight.ControlledCityCount).IsEqual(stopAtFirstCity ? 2 : 1);
 		AssertInt(fight.CityIncome).IsEqual(income - 10);
@@ -165,7 +165,7 @@ public class FirefightTest
 			tiles[id].NeighborIds.Add(1);
 			tiles[1].NeighborIds.Add(id);
 		}
-		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4], tiles[5]);
+		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4]);
 		fight.ClickTile(0);
 		fight.ClickTile(1);
 		fight.ClickTile(2);
@@ -173,7 +173,7 @@ public class FirefightTest
 		fight.TryEndPlayerTurn();
 		fight.ResolveEnemyAttack();
 		AssertInt(fight.Enemy.Tile.Id).IsEqual(1);
-		AssertBool(fight.ControlsCity(1)).IsFalse();
+		AssertBool(fight.ControlsSite(1)).IsFalse();
 		AssertInt(fight.CityIncome).IsEqual(0);
 		fight.FinishEnemyTurn();
 		AssertInt(fight.Requisition).IsEqual(20);
@@ -187,7 +187,7 @@ public class FirefightTest
 		tiles[1].NeighborIds.AddRange([0, 2]);
 		tiles[2].NeighborIds.AddRange([1, 3]);
 		tiles[3].NeighborIds.Add(2);
-		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4], tiles[5], tiles[1]);
+		var fight = new Firefight(tiles[0], tiles[3], tiles, tiles[4], tiles[1]);
 
 		AssertBool(fight.ClickTile(0)).IsTrue();
 		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
@@ -207,7 +207,7 @@ public class FirefightTest
 		tiles[2].NeighborIds.AddRange([1, 3]);
 		tiles[2].Terrain = TerrainType.Mountain;
 		tiles[4].NeighborIds.Add(0);
-		var fight = new Firefight(tiles[4], tiles[5], tiles, tiles[6], tiles[1], tiles[0]);
+		var fight = new Firefight(tiles[4], tiles[5], tiles, tiles[6], tiles[0]);
 		foreach (int id in new[] { 0, 1, 2, 4 })
 			AssertBool(fight.TryBombard(id)).IsFalse();
 		AssertBool(fight.BombardmentUsed).IsFalse();
@@ -226,7 +226,6 @@ public class FirefightTest
 		AssertInt(fight.ShieldGenerator.Hp).IsEqual(0);
 		AssertBool(fight.Finished).IsFalse();
 		AssertBool(fight.TryBombard(1)).IsTrue();
-		AssertInt(fight.EnemyBase.Hp).IsEqual(13);
 	}
 
 	[TestCase]
@@ -342,6 +341,9 @@ public class FirefightTest
 		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
 		fight.FinishEnemyTurn();
 		AssertBool(fight.ClickTile(friendly.Id)).IsFalse();
+		fight.LandingZone.NeighborIds.Add(friendly.Id);
+		AssertBool(fight.HasProductionOrder).IsTrue();
+		AssertInt(fight.Produce(fight.LandingZone.Id, Firefight.UnitKind.Infantry).Tile.Id).IsEqual(friendly.Id);
 	}
 
 	[TestCase]
@@ -400,7 +402,7 @@ public class FirefightTest
 	[TestCase]
 	public void KestrelFliesAcrossOceanAndMountainsButCannotStopOnOccupiedTiles()
 	{
-		var start = new Tile { Id = 2, NeighborIds = { 3, 91 } };
+		var start = new Tile { Id = 2, NeighborIds = { 3 } };
 		var ocean = new Tile { Id = 3, Terrain = TerrainType.Ocean, NeighborIds = { 4 } };
 		var peak = new Tile { Id = 4, Terrain = TerrainType.Mountain, NeighborIds = { 5 } };
 		var coast = new Tile { Id = 5, NeighborIds = { 6, 1 } };
@@ -558,87 +560,89 @@ public class FirefightTest
 	}
 
 	[TestCase]
-	public void BasesBlockDestinationsAndPathsThroughThem()
+	public void LandingNeedsThreeFreeTilesAndAllowsExactlyTwoStepsFromCity()
 	{
-		var friendly = new Tile { Id = 0, NeighborIds = { 91, 30 } };
-		var fight = CreateFight(friendly, new Tile { Id = 1 }, new Tile { Id = 2 });
-		fight.FriendlyBase.Tile.NeighborIds.Add(2);
-		fight.EnemyBase.Tile.NeighborIds.Add(2);
-		fight.ClickTile(friendly.Id);
-
-		AssertInt(fight.GetReachableTiles().Count).IsEqual(0);
-		AssertInt(fight.GetMovementPath(2).Count).IsEqual(0);
-		AssertBool(fight.ClickTile(91)).IsFalse();
-		AssertInt(fight.Friendly.ActionsRemaining).IsEqual(2);
+		var board = Enumerable.Range(0, 8).ToDictionary(id => id, id => new Tile { Id = id });
+		board[0].NeighborIds.AddRange([1, 2, 3, 4, 5]);
+		board[1].NeighborIds.AddRange([0, 2, 3, 6]);
+		board[6].Terrain = TerrainType.City;
+		var fight = new Firefight(board[4], board, board[5]);
+		AssertBool(fight.CanEndTurn || fight.CanBombard).IsFalse();
+		AssertBool(fight.TryLand(board[1])).IsFalse();
+		board[3].Terrain = TerrainType.Ocean;
+		AssertBool(fight.TryLand(board[0])).IsFalse();
+		board[3].Terrain = TerrainType.Grass;
+		AssertBool(fight.TryLand(board[0])).IsTrue();
+		AssertBool(fight.TryLand(board[0])).IsFalse();
+		AssertBool(fight.FriendlyUnits.Select(unit => unit.Tile.Id).ToHashSet().SetEquals([1, 2, 3])).IsTrue();
+		AssertInt(fight.CityIncome).IsEqual(0);
 	}
 
 	[TestCase]
-	public void MovingIntoRangeAllowsOneShotAtTheEnemyBase()
+	public void CapturedCitySharesProductionLimitWithLandingZone()
 	{
-		var friendly = new Tile { Id = 0, NeighborIds = { 2 } };
-		var destination = new Tile { Id = 2, NeighborIds = { 0, 30 } };
-		var fight = CreateFight(friendly, new Tile { Id = 1 }, destination);
-		fight.ClickTile(friendly.Id);
-		AssertInt(fight.ShotDamageAt(30)).IsEqual(0);
-		AssertBool(fight.ClickTile(30)).IsFalse();
-		AssertBool(fight.ClickTile(2)).IsTrue();
-		AssertInt(fight.ShotDamageAt(30)).IsEqual(3);
-		AssertBool(fight.ClickTile(30)).IsTrue();
-		AssertInt(fight.Friendly.Tile.Id).IsEqual(2);
-		AssertInt(fight.EnemyBase.Hp).IsEqual(17);
-		AssertInt(fight.Enemy.Hp).IsEqual(10);
-		AssertBool(fight.ClickTile(30)).IsFalse();
+		var city = new Tile { Id = 2, Terrain = TerrainType.City, NeighborIds = { 0 } };
+		var fight = CreateFight(new Tile { Id = 0, NeighborIds = { 2 } }, new Tile { Id = 1 }, city, new Tile { Id = 3 });
+		fight.LandingZone.NeighborIds.Add(3);
+		fight.TryEndPlayerTurn();
+		fight.ResolveEnemyAttack();
+		fight.FinishEnemyTurn();
+		AssertBool(fight.CanProduce(2, Firefight.UnitKind.Infantry)).IsFalse();
+		fight.ClickTile(0);
+		fight.ClickTile(2);
+		var recruit = fight.Produce(2, Firefight.UnitKind.Infantry);
+		AssertInt(recruit.Tile.Id).IsEqual(0);
+		AssertInt(fight.Requisition).IsEqual(10);
+		AssertBool(fight.CanProduce(91, Firefight.UnitKind.Infantry)).IsFalse();
+	}
+
+	[TestCase]
+	public void EnemyUsesCapturedLandingZoneAndPlayerCanRetakeIt()
+	{
+		var friendly = new Tile { Id = 0, NeighborIds = { 91 } };
+		var enemy = new Tile { Id = 1, NeighborIds = { 91 } };
+		var fight = CreateFight(friendly, enemy, new Tile { Id = 2 });
+		fight.LandingZone.NeighborIds.AddRange([0, 2]);
+		fight.TryEndPlayerTurn();
+		fight.ResolveEnemyAttack();
+		AssertBool(fight.ControlsSite(91)).IsFalse();
+		AssertBool(fight.Finished).IsFalse();
+		AssertInt(fight.FinishEnemyTurn().Single().Tile.Id).IsEqual(2);
+		AssertBool(fight.HasProductionOrder).IsFalse();
+		fight.EnableUnlimitedFleetAbilities();
+		fight.TryBombard(91);
+		fight.TryBombard(91);
+		fight.ClickTile(0);
+		fight.ClickTile(91);
+		AssertBool(fight.ControlsSite(91)).IsTrue();
+		AssertInt(fight.CityIncome).IsEqual(0);
 	}
 
 	[TestCase(true)]
 	[TestCase(false)]
-	public void InfantryCanDestroyTheOpposingBase(bool playerAttacks)
+	public void LosingLastUnitAndDeploymentPointEndsBattle(bool losePlayer)
 	{
 		var friendly = new Tile { Id = 0, NeighborIds = { 30 } };
 		var enemy = new Tile { Id = 1, NeighborIds = { 91 } };
 		var fight = CreateFight(friendly, enemy);
-		for (int turn = 0; turn < 7; turn++)
+		fight.EnableUnlimitedFleetAbilities();
+		int target = losePlayer ? 0 : 1;
+		fight.TryBombard(target);
+		fight.TryBombard(target);
+		AssertBool(fight.Finished).IsFalse();
+		if (losePlayer)
 		{
-			if (playerAttacks)
-			{
-				fight.ClickTile(friendly.Id);
-				AssertInt(fight.ShotDamageAt(30)).IsEqual(turn == 6 ? 2 : 3);
-				AssertBool(fight.ClickTile(30)).IsTrue();
-				if (fight.Finished)
-					break;
-			}
-			AssertBool(fight.TryEndPlayerTurn()).IsTrue();
-			AssertBool(fight.ResolveEnemyAttack(out var target)).IsTrue();
-			AssertInt(target.Id).IsEqual(91);
-			fight.FinishEnemyTurn();
+			fight.TryEndPlayerTurn();
+			fight.ResolveEnemyAttack();
+		}
+		else
+		{
+			fight.ClickTile(0);
+			fight.ClickTile(30);
 		}
 		AssertBool(fight.Finished).IsTrue();
-		AssertInt(fight.FriendlyBase.Hp).IsEqual(playerAttacks ? 2 : 0);
-		AssertInt(fight.EnemyBase.Hp).IsEqual(playerAttacks ? 0 : 20);
-		AssertBool(fight.CanEndTurn).IsFalse();
-	}
-
-	[TestCase(true)]
-	[TestCase(false)]
-	public void DestroyingEitherBaseEndsTheBattleWithBothSquadsAlive(bool friendlyTarget)
-	{
-		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 });
-		int target = friendlyTarget ? fight.FriendlyBase.Tile.Id : fight.EnemyBase.Tile.Id;
-		fight.EnableUnlimitedFleetAbilities();
-		AssertBool(fight.ClickTile(0)).IsTrue();
-		AssertBool(fight.TryBombard(target)).IsTrue();
-		AssertBool(fight.TryBombard(target)).IsTrue();
-		AssertInt(friendlyTarget ? fight.FriendlyBase.Hp : fight.EnemyBase.Hp).IsEqual(6);
-		AssertBool(fight.Finished).IsFalse();
-
-		AssertBool(fight.TryBombard(target)).IsTrue();
-		AssertInt(fight.FriendlyBase.Hp).IsEqual(friendlyTarget ? 0 : 20);
-		AssertInt(fight.EnemyBase.Hp).IsEqual(friendlyTarget ? 20 : 0);
-		AssertBool(fight.Finished).IsTrue();
-		AssertBool(fight.FriendlySelected).IsFalse();
-		AssertBool(fight.TryEndPlayerTurn()).IsFalse();
-		AssertBool(fight.ClickTile(0)).IsFalse();
-		AssertBool(fight.TryBombard(target)).IsFalse();
+		AssertBool(fight.Defeated).IsEqual(losePlayer);
+		AssertBool(fight.CanEndTurn || fight.CanBombard).IsFalse();
 	}
 
 	[TestCase(Firefight.UnitKind.FieldGun, 3, 3)]
@@ -731,7 +735,7 @@ public class FirefightTest
 	{
 		var infantry = new Tile { Id = 0, NeighborIds = { 1 } };
 		var enemy = new Tile { Id = 1 };
-		var gun = new Tile { Id = 2, NeighborIds = { 91 } };
+		var gun = new Tile { Id = 2 };
 		var tank = new Tile { Id = 3, NeighborIds = { 1 } };
 		var fight = CreateFight(infantry, enemy, gun, tank);
 		fight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, gun);
@@ -821,21 +825,21 @@ public class FirefightTest
 		var spawn = new Tile { Id = 4, NeighborIds = { 5 } };
 		var fight = CreateFight(infantry, new Tile { Id = 1 }, occupied, mountain, spawn, new Tile { Id = 5 });
 		fight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, occupied);
-		fight.FriendlyBase.Tile.NeighborIds.AddRange([2, 3]);
-		AssertBool(fight.Produce(Firefight.UnitKind.Infantry) is null).IsTrue();
+		fight.LandingZone.NeighborIds.AddRange([2, 3]);
+		AssertBool(fight.Produce(91, Firefight.UnitKind.Infantry) is null).IsTrue();
 		AssertInt(fight.Requisition).IsEqual(10);
 		AssertBool(fight.HasProductionOrder).IsFalse();
 
-		fight.FriendlyBase.Tile.NeighborIds.Add(4);
+		fight.LandingZone.NeighborIds.Add(4);
 		AssertBool(fight.HasProductionOrder).IsTrue();
 		fight.WaitForProduction();
 		AssertBool(fight.HasProductionOrder).IsFalse();
-		AssertBool(fight.CanProduce(Firefight.UnitKind.Infantry)).IsTrue();
-		var reinforcement = fight.Produce(Firefight.UnitKind.Infantry);
+		AssertBool(fight.CanProduce(91, Firefight.UnitKind.Infantry)).IsTrue();
+		var reinforcement = fight.Produce(91, Firefight.UnitKind.Infantry);
 		AssertInt(reinforcement.Tile.Id).IsEqual(4);
 		AssertInt(reinforcement.ActionsRemaining).IsEqual(0);
 		AssertInt(fight.Requisition).IsEqual(0);
-		AssertBool(fight.Produce(Firefight.UnitKind.Infantry) is null).IsTrue();
+		AssertBool(fight.Produce(91, Firefight.UnitKind.Infantry) is null).IsTrue();
 		AssertBool(fight.ClickTile(4)).IsFalse();
 		AssertBool(fight.ClickTile(5)).IsFalse();
 		AssertBool(fight.NextUnit() is null).IsTrue();
@@ -858,18 +862,18 @@ public class FirefightTest
 	public void SupportProductionRequiresSavedRequisition(Firefight.UnitKind kind, int actions)
 	{
 		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 }, new Tile { Id = 2 }, new Tile { Id = 3 });
-		fight.FriendlyBase.Tile.NeighborIds.AddRange([2, 3]);
+		fight.LandingZone.NeighborIds.AddRange([2, 3]);
 
 		foreach (int balance in new[] { 10, 20, 30 })
 		{
 			AssertInt(fight.Requisition).IsEqual(balance);
-			AssertBool(fight.CanProduce(kind)).IsEqual(balance >= 30);
-			AssertBool(fight.Produce(Firefight.UnitKind.Militia) is null).IsTrue();
+			AssertBool(fight.CanProduce(91, kind)).IsEqual(balance >= 30);
+			AssertBool(fight.Produce(91, Firefight.UnitKind.Militia) is null).IsTrue();
 			if (balance < 30)
-				AssertBool(fight.Produce(kind) is null).IsTrue();
+				AssertBool(fight.Produce(91, kind) is null).IsTrue();
 
 			AssertBool(fight.TryEndPlayerTurn()).IsTrue();
-			AssertBool(fight.Produce(kind) is null).IsTrue();
+			AssertBool(fight.Produce(91, kind) is null).IsTrue();
 			AssertInt(fight.Requisition).IsEqual(balance);
 			fight.ResolveEnemyAttack();
 			fight.FinishEnemyTurn();
@@ -877,13 +881,13 @@ public class FirefightTest
 		}
 
 		AssertBool(fight.HasProductionOrder).IsTrue();
-		var reinforcement = fight.Produce(kind);
+		var reinforcement = fight.Produce(91, kind);
 		AssertBool(reinforcement.Kind == kind).IsTrue();
 		AssertInt(reinforcement.Tile.Id).IsEqual(2);
 		AssertInt(reinforcement.ActionsRemaining).IsEqual(0);
 		AssertInt(fight.Requisition).IsEqual(10);
 		AssertBool(fight.HasProductionOrder).IsFalse();
-		AssertBool(fight.Produce(Firefight.UnitKind.Infantry) is null).IsTrue();
+		AssertBool(fight.Produce(91, Firefight.UnitKind.Infantry) is null).IsTrue();
 		AssertInt(fight.Requisition).IsEqual(10);
 
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
@@ -899,8 +903,8 @@ public class FirefightTest
 		var friendly = new Tile { Id = 0 };
 		var enemy = new Tile { Id = 1, NeighborIds = { 0 } };
 		var spawn = new Tile { Id = 2, NeighborIds = { 0 } };
-		var fight = CreateFight(friendly, enemy, spawn);
-		fight.EnemyBase.Tile.NeighborIds.AddRange([enemy.Id, spawn.Id]);
+		var city = new Tile { Id = 31, Terrain = TerrainType.City, NeighborIds = { enemy.Id, spawn.Id } };
+		var fight = CreateFight(friendly, enemy, spawn, city);
 
 		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
 		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
@@ -964,8 +968,8 @@ public class FirefightTest
 		var enemy = new Tile { Id = 1 };
 		var spawn = new Tile { Id = 2 };
 		var destination = new Tile { Id = 3, NeighborIds = { 0 } };
-		var fight = CreateFight(friendly, enemy, spawn, destination);
-		fight.EnemyBase.Tile.NeighborIds.Add(spawn.Id);
+		var city = new Tile { Id = 31, Terrain = TerrainType.City, NeighborIds = { spawn.Id } };
+		var fight = CreateFight(friendly, enemy, spawn, destination, city);
 		fight.TryEndPlayerTurn();
 		fight.ResolveEnemyAttack();
 		var reinforcement = fight.FinishEnemyTurn().Single();
@@ -982,39 +986,21 @@ public class FirefightTest
 		AssertInt(fight.GetUnit(reinforcement.Id).Tile.Id).IsEqual(spawn.Id);
 	}
 
-	[TestCase(0)]
-	[TestCase(91)]
-	public void EnemyBaseProducesBothSquadsAndMilitiaFireNextTurn(int targetId)
+	[TestCase]
+	public void EnemySkipsBlockedCityAndProducesOnlyOneUnit()
 	{
-		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 },
-			new Tile { Id = 2 }, new Tile { Id = 3, NeighborIds = { targetId } },
-			new Tile { Id = 4 }, new Tile { Id = 5 });
-		fight.EnemyBase.Tile.NeighborIds.AddRange([2, 3, 4, 5]);
-
-		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
-		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
-		var first = fight.FinishEnemyTurn();
-		AssertInt(first.Count).IsEqual(2);
-		AssertBool(first[0].Kind == Firefight.UnitKind.Infantry).IsTrue();
-		AssertBool(first[1].Kind == Firefight.UnitKind.Militia).IsTrue();
-		AssertInt(first[1].Range).IsEqual(1);
-		AssertInt(first[1].ActionsRemaining).IsEqual(0);
-
-		AssertBool(fight.TryEndPlayerTurn()).IsTrue();
-		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
-		AssertBool(fight.ResolveEnemyAttack()).IsFalse();
-		AssertBool(fight.ResolveEnemyAttack()).IsTrue();
-		AssertInt(fight.Friendly.Hp).IsEqual(targetId == 0 ? 8 : 10);
-		AssertInt(fight.FriendlyBase.Hp).IsEqual(targetId == 91 ? 18 : 20);
-		var second = fight.FinishEnemyTurn();
-		AssertBool(second.Select(unit => unit.Kind).SequenceEqual(first.Select(unit => unit.Kind))).IsTrue();
+		var city = new Tile { Id = 42, Terrain = TerrainType.City, NeighborIds = { 2, 3 } };
+		var fight = CreateFight(new Tile { Id = 0 }, new Tile { Id = 1 }, city, new Tile { Id = 2 }, new Tile { Id = 3 });
+		fight.TryEndPlayerTurn();
+		fight.ResolveEnemyAttack();
+		AssertInt(fight.FinishEnemyTurn().Single().Tile.Id).IsEqual(2);
 	}
 
 	private static Firefight CreateFight(Tile friendly, Tile enemy, params Tile[] otherTiles)
 	{
-		var friendlyBase = new Tile { Id = 91 };
-		var enemyBase = new Tile { Id = 30 };
-		var board = otherTiles.Append(friendly).Append(enemy).Append(friendlyBase).Append(enemyBase);
-		return new Firefight(friendly, enemy, board.ToDictionary(tile => tile.Id), friendlyBase, enemyBase);
+		var zone = new Tile { Id = 91 };
+		var city = new Tile { Id = 30, Terrain = TerrainType.City };
+		var board = otherTiles.Append(friendly).Append(enemy).Append(zone).Append(city);
+		return new Firefight(friendly, enemy, board.ToDictionary(tile => tile.Id), zone);
 	}
 }

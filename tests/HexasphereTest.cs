@@ -234,7 +234,7 @@ public class HexasphereTest
 			AssertBool(tiles[id].Terrain == TerrainType.Ocean).IsTrue();
 
 		AssertInt(tiles.Count(tile => tile.Terrain == TerrainType.City)).IsEqual(3);
-		foreach (int id in new[] { 28, 43, 62 })
+		foreach (int id in new[] { 30, 43, 62 })
 		{
 			AssertBool(tiles[id].Terrain == TerrainType.City).IsTrue();
 			AssertBool(tiles[id].IsPassable).IsTrue();
@@ -442,7 +442,7 @@ public class HexasphereTest
 		}
 	}
 
-	[TestCase(28)]
+	[TestCase(30)]
 	[TestCase(43)]
 	[TestCase(62)]
 	public void OccupiedCityKeepsRoadsAndLowBuildingsClearOfTheTank(int id)
@@ -459,9 +459,9 @@ public class HexasphereTest
 			var outline = tile.GetNode<MeshInstance3D>("CityOutline");
 			AssertInt(outline.Mesh.GetFaces().Length).IsEqual(data.Vertices.Count * 3 * 6);
 			var material = (StandardMaterial3D)outline.MaterialOverride;
-			tile.SetCityControl(false);
+			tile.SetSiteControl(false);
 			var enemyColor = material.AlbedoColor;
-			tile.SetCityControl(true);
+			tile.SetSiteControl(true);
 			AssertBool(material.AlbedoColor != enemyColor).IsTrue();
 			AssertBool(center.Visible).IsTrue();
 			tile.SetOccupied(true);
@@ -501,7 +501,7 @@ public class HexasphereTest
 		var pentagon = tiles.First(tile => tile.IsPentagon);
 		var friendly = tiles[pentagon.NeighborIds[0]];
 		var enemy = tiles[pentagon.NeighborIds.First(id => friendly.NeighborIds.Contains(id))];
-		var fight = new Firefight(friendly, enemy, tiles.ToDictionary(tile => tile.Id), tiles[91], tiles[30]);
+		var fight = new Firefight(friendly, enemy, tiles.ToDictionary(tile => tile.Id), tiles[91]);
 
 		AssertBool(fight.ClickTile(friendly.Id)).IsTrue();
 		AssertInt(fight.GetReachableTiles()[pentagon.Id]).IsEqual(1);

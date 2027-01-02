@@ -12,7 +12,6 @@ public partial class BattleScene : Node3D
 	[Export] public PackedScene UnitBadgeScene { get; set; }
 	[Export] public PackedScene TileScene { get; set; }
 	[Export] public PackedScene SpaceshipScene { get; set; }
-	[Export] public PackedScene BaseBuildingScene { get; set; }
 	[Export] public PackedScene ShieldGeneratorScene { get; set; }
 	[Export] public PackedScene InfantryScene { get; set; }
 	[Export] public PackedScene MilitiaScene { get; set; }
@@ -25,8 +24,9 @@ public partial class BattleScene : Node3D
 
 	private const int PlanetFrequency = 3;
 	private const float PlanetRadius = 6f;
-	private const int FriendlyBaseTileId = 34;
-	private const int EnemyBaseTileId = 30;
+	private const int GeneratorTileId = 28;
+	private const int SceneTileId = 31;
+	private const int InitialViewTileId = 34;
 	private const double EnemyActionDelay = 0.35;
 	private const double OverwatchRecovery = 0.2;
 	private const float ShipFadeDuration = 0.35f;
@@ -59,7 +59,7 @@ public partial class BattleScene : Node3D
 	private int? _hoveredTileId;
 	private int? _previewTileId;
 	private readonly List<UnitBadge> _previewShooters = new();
-	private enum Inspection { None, Unit, FriendlyBase, EnemyBase, ShieldGenerator }
+	private enum Inspection { None, Unit, Site, ShieldGenerator }
 	private int _inspectedUnitId;
 	private Inspection _inspection;
 
@@ -72,9 +72,16 @@ public partial class BattleScene : Node3D
 	private float _shipFadeProgress;
 	private Firefight _firefight;
 	private readonly Dictionary<int, UnitPresenter> _units = new();
-	private readonly Dictionary<Inspection, (Node3D Building, UnitBadge Badge)> _bases = new();
+	private Node3D _generator;
+	private UnitBadge _generatorBadge;
+	private Control _landingPanel;
+	private Button _deployButton;
+	private Button _siteButton;
+	private Tile _landingChoice;
+	private int _siteId;
+	private float _battleZoom;
 	private Control _unitBadges;
-	private readonly Dictionary<int, IncomeMarker> _cityMarkers = new();
+	private readonly Dictionary<int, IncomeMarker> _siteMarkers = new();
 	private Control _unitCard;
 	private Label _unitCardTitle;
 	private Label _unitCardHp;
@@ -103,20 +110,12 @@ public partial class BattleScene : Node3D
 		var enemyTile = tiles[pentagon.NeighborIds.First(id => openingTile.NeighborIds.Contains(id))];
 		var terrainDirection = (pentagon.SurfaceNormal + openingTile.SurfaceNormal + enemyTile.SurfaceNormal).Normalized();
 		PlanetTerrain.Assign(tiles, terrainDirection, pentagon, openingTile, enemyTile);
-		var friendlyBaseTile = tiles[FriendlyBaseTileId];
-		var deployment = friendlyBaseTile.NeighborIds.Select(id => tiles[id])
-			.Where(tile => tile.IsPassable && tile != enemyTile && tile.Id != EnemyBaseTileId)
-			.OrderBy(tile => tile.Id).Take(3).ToArray();
-		var friendlyTile = deployment[0];
-		var generatorTile = tiles[EnemyBaseTileId].NeighborIds.Select(id => tiles[id])
-			.Where(tile => tile.IsPassable && tile != friendlyBaseTile && tile != enemyTile && !deployment.Contains(tile))
-			.OrderBy(tile => tile.Id).First();
-		_firefight = new Firefight(friendlyTile, enemyTile, tiles.ToDictionary(tile => tile.Id),
-			friendlyBaseTile, tiles[EnemyBaseTileId], generatorTile);
+		_firefight = new Firefight(enemyTile, tiles.ToDictionary(tile => tile.Id), tiles[GeneratorTileId]);
 		_camera = GetNode<BattleCamera>("Camera3D");
-		var startingView = deployment.Aggregate(friendlyBaseTile.SurfaceNormal, (view, tile) => view + tile.SurfaceNormal);
 		_camera.PlanetRadius = PlanetRadius;
-		_camera.FocusOn(GlobalPosition, GlobalBasis * startingView);
+		_battleZoom = _camera.Size;
+		_camera.Size = 12f;
+		_camera.FocusOn(GlobalPosition, GlobalBasis * tiles[InitialViewTileId].SurfaceNormal);
 		_camera.SurfaceClicked += QueueTileClick;
 		_camera.ProcessPriority = ProcessPriority - 1;
 		_unitBadges = GetNode<Control>("BattleHud/UnitBadges");
@@ -129,28 +128,18 @@ public partial class BattleScene : Node3D
 		var corners = UI.BiomeSurface.SharedCorners(tiles);
 		foreach (var tile in tiles)
 		{
-			var view = tile == friendlyTile ? GetNode<TileView>("Area3D")
+			var view = tile.Id == SceneTileId ? GetNode<TileView>("Area3D")
 				: AddTileView(tile == enemyTile ? "EnemyTile" : $"Tile_{tile.Id}");
 			view.Setup(tile, sunlight, corners);
 			_tileViews.Add(tile.Id, view);
 		}
-		AddUnitPresenter(_firefight.Friendly);
-		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.FieldGun, deployment[1]));
-		AddUnitPresenter(_firefight.AddFriendlyUnit(Firefight.UnitKind.MediumTank, deployment[2]));
 		AddUnitPresenter(_firefight.Enemy);
-		var markers = GetNode<Control>("BattleHud/CityMarkers");
 		foreach (var city in tiles.Where(tile => tile.Terrain == TerrainType.City))
 		{
 			AddUnitPresenter(_firefight.AddCityGarrison(city));
-			var marker = new IncomeMarker { Name = $"City_{city.Id}", Income = Firefight.CityRequisition };
-			markers.AddChild(marker);
-			_cityMarkers.Add(city.Id, marker);
+			AddSiteMarker(city, Firefight.CityRequisition);
 		}
-		AddBase(_firefight.FriendlyBase.Tile, Inspection.FriendlyBase);
-		AddBase(generatorTile, Inspection.ShieldGenerator);
-		var enemyBase = AddBase(_firefight.EnemyBase.Tile, Inspection.EnemyBase);
-		enemyBase.GetNode<MeshInstance3D>("FactionStripe").MaterialOverride =
-			new StandardMaterial3D { AlbedoColor = new Color("af5d42") };
+		AddGenerator(tiles[GeneratorTileId]);
 		AddOrderPreview();
 
 		_turnLabel = GetNode<Label>("BattleHud/TurnLabel");
@@ -160,6 +149,8 @@ public partial class BattleScene : Node3D
 		_attackPreview = new AttackPreview { Name = "AttackPreview" };
 		_unitCard.AddSibling(_attackPreview);
 		_attackPreview.Configure(_unitCard);
+		_siteButton = _unitCard.GetNode<Button>("Details/SiteButton");
+		_siteButton.Pressed += () => InspectSite(_firefight.GetUnit(_inspectedUnitId).Tile.Id);
 		_unitCardTitle = _unitCard.GetNode<Label>("Details/Title");
 		_unitCardHp = _unitCard.GetNode<Label>("Details/Health");
 		_unitCardCombatStats = _unitCard.GetNode<Label>("Details/CombatStats");
@@ -187,6 +178,44 @@ public partial class BattleScene : Node3D
 		_bombardmentAudio = GetNode<AudioStreamPlayer>("BombardmentAudio");
 		_endTurnButton.Pressed += OnTurnButtonPressed;
 		_waitButton.Pressed += OnWaitPressed;
+		_landingPanel = GetNode<Control>("BattleHud/LandingPanel");
+		_deployButton = _landingPanel.GetNode<Button>("Details/Deploy");
+		_deployButton.Pressed += Deploy;
+		Refresh();
+	}
+
+	private void AddSiteMarker(Tile site, int income)
+	{
+		var marker = new IncomeMarker { Name = income == 0 ? "LandingMarker" : $"City_{site.Id}", Income = income };
+		GetNode<Control>("BattleHud/CityMarkers").AddChild(marker);
+		_siteMarkers.Add(site.Id, marker);
+	}
+
+	private void ChooseLanding(Tile tile)
+	{
+		_landingChoice = _firefight.LandingFormation(tile).Count > 0 ? tile : null;
+		_deployButton.Disabled = _landingChoice is null;
+		_deployButton.Text = _landingChoice is null ? "Unavailable · Select a blue tile" : $"Deploy at tile {tile.Id} (Enter)";
+		RefreshTiles();
+	}
+
+	private void Deploy()
+	{
+		if (_landingChoice is null || !_firefight.TryLand(_landingChoice))
+			return;
+
+		_tileViews[_landingChoice.Id].MarkLandingZone();
+		AddSiteMarker(_landingChoice, 0);
+		var direction = _landingChoice.SurfaceNormal;
+		foreach (var unit in _firefight.FriendlyUnits)
+		{
+			AddUnitPresenter(unit);
+			direction += unit.Tile.SurfaceNormal;
+		}
+		_camera.Size = _battleZoom;
+		_camera.FocusOn(GlobalPosition, GlobalBasis * direction);
+		_hoveredTileId = null;
+		_tileIdentifier.Hide();
 		SelectNextOrder();
 		Refresh();
 	}
@@ -208,6 +237,13 @@ public partial class BattleScene : Node3D
 		GetViewport().SetInputAsHandled();
 		if (!key.Pressed || key.Echo)
 			return;
+
+		if (_firefight.LandingZone is null)
+		{
+			if (key.Keycode != Key.Space)
+				Deploy();
+			return;
+		}
 
 		if (key.Keycode == Key.Space)
 			OnWaitPressed();
@@ -256,9 +292,9 @@ public partial class BattleScene : Node3D
 		var towardsCamera = _camera.GlobalBasis.Z;
 		foreach (var presenter in _units.Values)
 			PositionBadge(presenter.Badge, presenter.Anchor);
-		foreach (var (building, badge) in _bases.Values)
-			PositionBadge(badge, building.GlobalPosition);
-		foreach (var (id, marker) in _cityMarkers)
+		if (_generatorBadge is not null)
+			PositionBadge(_generatorBadge, _generator.GlobalPosition);
+		foreach (var (id, marker) in _siteMarkers)
 		{
 			var tile = _tileViews[id];
 			var anchor = tile.ToGlobal(tile.Data.Center);
@@ -308,7 +344,7 @@ public partial class BattleScene : Node3D
 		if (_targetingBombardment || _bombardmentIncoming)
 			return;
 
-		var unit = _firefight.Produce(kind);
+		var unit = _firefight.Produce(_siteId, kind);
 		if (unit is not null)
 		{
 			AddUnitPresenter(unit);
@@ -317,26 +353,15 @@ public partial class BattleScene : Node3D
 		Refresh();
 	}
 
-	private Node3D AddBase(Tile baseTile, Inspection inspection)
+	private void AddGenerator(Tile tile)
 	{
-		var up = baseTile.SurfaceNormal;
+		var up = tile.SurfaceNormal;
 		var west = up.Cross(Vector3.Up).Normalized();
-		var scene = inspection == Inspection.ShieldGenerator ? ShieldGeneratorScene : BaseBuildingScene;
-		var building = scene.Instantiate<Node3D>();
-		string name = inspection.ToString();
-		building.Name = name;
-		building.Transform = new Transform3D(new Basis(up.Cross(west), up, west), baseTile.Center);
-		_tileViews[baseTile.Id].AddChild(building);
-		var badge = AddBadge($"{name}Badge");
-		_bases.Add(inspection, (building, badge));
-		if (inspection != Inspection.ShieldGenerator)
-		{
-			var marker = new IncomeMarker { Name = "Income", Income = Firefight.BaseRequisition };
-			badge.AddChild(marker);
-			marker.Position = new Vector2(badge.Size.X + 12, badge.Size.Y - marker.Size.Y);
-			marker.Refresh(TileView.ControlColor(inspection == Inspection.FriendlyBase));
-		}
-		return building;
+		_generator = ShieldGeneratorScene.Instantiate<Node3D>();
+		_generator.Name = "ShieldGenerator";
+		_generator.Transform = new Transform3D(new Basis(up.Cross(west), up, west), tile.Center);
+		_tileViews[tile.Id].AddChild(_generator);
+		_generatorBadge = AddBadge("ShieldGeneratorBadge");
 	}
 
 	private void AddOrbitingShips()
@@ -383,6 +408,9 @@ public partial class BattleScene : Node3D
 
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
+		if (_firefight.LandingZone is null)
+			return;
+
 		if (@event.IsActionPressed("ui_cancel"))
 		{
 			_targetingBombardment = false;
@@ -417,7 +445,12 @@ public partial class BattleScene : Node3D
 			if (tile is null)
 				continue;
 
-			if (button == MouseButton.Left)
+			if (_firefight.LandingZone is null)
+			{
+				if (button == MouseButton.Left)
+					ChooseLanding(tile.Data);
+			}
+			else if (button == MouseButton.Left)
 				OnTileSelected(tile);
 			else
 				OnTileOrdered(tile);
@@ -490,7 +523,7 @@ public partial class BattleScene : Node3D
 			_hoverRay.To = _hoverRay.From + _camera.ProjectRayNormal(pointer) * _camera.Far;
 			hovered = PickTile(_hoverRay, _targetingBombardment);
 			inspected = hovered?.Data;
-			foreach (var (id, marker) in _cityMarkers)
+			foreach (var (id, marker) in _siteMarkers)
 				if (marker.Visible && marker.GetGlobalRect().HasPoint(pointer))
 					inspected = _tileViews[id].Data;
 		}
@@ -510,11 +543,26 @@ public partial class BattleScene : Node3D
 
 	private string DescribeTile(Tile tile)
 	{
+		if (_firefight.LandingZone is null && tile.Terrain != TerrainType.City)
+		{
+			if (tile == _firefight.ShieldGenerator.Tile)
+				return $"Tile {tile.Id} · Shield Generator";
+			if (tile.NeighborIds.Any(id => _tileViews[id].Data.Terrain == TerrainType.City))
+				return $"Tile {tile.Id} · Too close to an enemy city";
+			return _firefight.LandingFormation(tile).Count > 0
+				? $"Tile {tile.Id} · Available for landing"
+				: $"Tile {tile.Id} · Requires clear ground and three free neighbours";
+		}
+		if (tile == _firefight.LandingZone)
+			return $"Tile {tile.Id} · Landing zone\n" + (_firefight.ControlsSite(tile.Id)
+				? "Select to deploy reinforcements." : "Enemy controlled · End movement here to capture.");
 		if (tile.Terrain == TerrainType.City)
 		{
-			bool friendly = _firefight.ControlsCity(tile.Id);
+			if (_firefight.LandingZone is null)
+				return $"Tile {tile.Id} · Enemy city\nLand at least 2 steps away.";
+			bool friendly = _firefight.ControlsSite(tile.Id);
 			string owner = friendly ? "You control this city" : "Enemy controlled";
-			string hint = friendly ? "Control lasts until recaptured." : "End movement here to capture.";
+			string hint = friendly ? "Select to deploy reinforcements." : "End movement here to capture.";
 			return $"Tile {tile.Id} · City · {owner}\n+{Firefight.CityRequisition} requisition per turn\n{hint}";
 		}
 		string terrain = tile.Terrain == TerrainType.Grass ? "Grassland" : tile.Terrain.ToString();
@@ -538,8 +586,7 @@ public partial class BattleScene : Node3D
 			if (_firefight.SelectedUnit is { Kind: Firefight.UnitKind.FieldGun } gun)
 				_strikeArrow.Aim(FieldGunArc(gun, hovered.Data, attack.TargetUnit));
 			var badge = attack.TargetUnit is { } unit ? _units[unit.Id].Badge
-				: _bases[hovered.Data.Id == _firefight.EnemyBase.Tile.Id
-					? Inspection.EnemyBase : Inspection.ShieldGenerator].Badge;
+				: _generatorBadge;
 			_attackPreview.ShowShot(attack, badge, UnitNames);
 		}
 		else
@@ -635,6 +682,14 @@ public partial class BattleScene : Node3D
 		return view;
 	}
 
+	private void InspectSite(int id)
+	{
+		_firefight.DeselectFriendly();
+		_inspection = Inspection.Site;
+		_siteId = id;
+		Refresh();
+	}
+
 	private void OnTileSelected(TileView tile)
 	{
 		if (_targetingBombardment)
@@ -645,12 +700,15 @@ public partial class BattleScene : Node3D
 		}
 
 		int tileId = tile.Data.Id;
-		var baseInspection = _firefight.EnemyBase.Hp > 0 && tileId == _firefight.EnemyBase.Tile.Id ? Inspection.EnemyBase
-			: _firefight.ShieldGenerator.Hp > 0 && tileId == _firefight.ShieldGenerator.Tile.Id ? Inspection.ShieldGenerator
-			: _firefight.FriendlyBase.Hp > 0 && tileId == _firefight.FriendlyBase.Tile.Id ? Inspection.FriendlyBase : Inspection.None;
 		var unit = _firefight.FriendlyUnits.Concat(_firefight.EnemyUnits)
 			.FirstOrDefault(unit => unit.IsAlive && unit.Tile.Id == tileId);
-		var inspection = unit is not null ? Inspection.Unit : baseInspection;
+		if (unit is null && _firefight.IsSite(tileId))
+		{
+			InspectSite(tileId);
+			return;
+		}
+		var inspection = unit is not null ? Inspection.Unit
+			: _firefight.ShieldGenerator.Hp > 0 && tileId == GeneratorTileId ? Inspection.ShieldGenerator : Inspection.None;
 		if (inspection == Inspection.None)
 			return;
 
@@ -694,7 +752,7 @@ public partial class BattleScene : Node3D
 		if (_targetingBombardment || _bombardmentIncoming)
 			return;
 
-		if (_inspection == Inspection.FriendlyBase && _firefight.HasProductionOrder)
+		if (_inspection == Inspection.Site && _firefight.HasProductionOrder)
 		{
 			_firefight.WaitForProduction();
 			SelectNextOrder();
@@ -720,8 +778,11 @@ public partial class BattleScene : Node3D
 		}
 
 		_firefight.DeselectFriendly();
-		_inspection = _firefight.HasProductionOrder ? Inspection.FriendlyBase : Inspection.None;
-		return _inspection == Inspection.FriendlyBase;
+		var site = _firefight.ProductionSite;
+		_inspection = site is null ? Inspection.None : Inspection.Site;
+		if (site is not null)
+			_siteId = site.Id;
+		return _inspection == Inspection.Site;
 	}
 
 	private void OnBombardmentToggled(bool pressed)
@@ -835,10 +896,9 @@ public partial class BattleScene : Node3D
 		}
 
 		var start = attacker.Tile.Center + attacker.Tile.SurfaceNormal * ShotHeight(attacker);
-		bool hitBase = target == _firefight.FriendlyBase.Tile || target == _firefight.EnemyBase.Tile
-			|| target == _firefight.ShieldGenerator.Tile;
+		bool hitGenerator = target == _firefight.ShieldGenerator.Tile && _firefight.ShieldGenerator.Hp > 0;
 		var victim = targetUnit ?? _firefight.FriendlyUnits.FirstOrDefault(unit => unit.Tile == target && unit.IsAlive) ?? _firefight.Enemy;
-		var end = target.Center + target.SurfaceNormal * (hitBase ? 0.4f : ShotHeight(victim));
+		var end = target.Center + target.SurfaceNormal * (hitGenerator ? 0.4f : ShotHeight(victim));
 		var tracer = new MeshInstance3D
 		{
 			Position = (start + end) / 2f,
@@ -1051,20 +1111,17 @@ public partial class BattleScene : Node3D
 				ready, _firefight.SelectedUnit?.Id == id, Skipped: showActions && _firefight.IsSkipped(unit),
 				Overwatch: !_firefight.Finished && unit.CanOverwatch));
 		}
-		foreach (var (inspection, (building, badge)) in _bases)
+		if (_generatorBadge is not null)
 		{
-			bool friendly = inspection == Inspection.FriendlyBase;
-			var basis = GetBuilding(inspection);
-			if (basis.Hp == 0)
+			if (_firefight.ShieldGenerator.Hp == 0)
 			{
-				building.QueueFree();
-				badge.QueueFree();
-				_bases.Remove(inspection);
-				continue;
+				_generator.QueueFree();
+				_generatorBadge.QueueFree();
+				_generatorBadge = null;
 			}
-
-			badge.Refresh(new UnitBadge.State(null, friendly, basis.Hp, Actions: null,
-				Fired: false, Ready: false, Selected: _inspection == inspection, Shield: inspection == Inspection.ShieldGenerator));
+			else
+				_generatorBadge.Refresh(new UnitBadge.State(null, false, _firefight.ShieldGenerator.Hp, Actions: null,
+					Fired: false, Ready: false, Selected: _inspection == Inspection.ShieldGenerator, Shield: true));
 		}
 		UpdateBadgePositions();
 		RefreshUnitCard();
@@ -1083,23 +1140,19 @@ public partial class BattleScene : Node3D
 			: $"Available · {Firefight.BombardmentDamage} damage";
 		bool canGuide = !_targetingBombardment && !_bombardmentIncoming && _firefight.CanEndTurn;
 		RefreshTurnControls(pending, canGuide);
-		_turnLabel.Text = _firefight.FriendlyBase.Hp == 0 ? "Defeat"
-			: _firefight.EnemyBase.Hp == 0 ? "Victory"
+		bool landing = _firefight.LandingZone is null;
+		_landingPanel.Visible = landing;
+		_requisitionLabel.Visible = _endTurnButton.Visible = _fleetPanel.Visible = !landing;
+		_turnLabel.Text = landing ? "Choose a landing zone"
+			: _firefight.Defeated ? "Defeat"
+			: _firefight.Finished ? "Victory"
 			: _firefight.IsEnemyTurn ? "Enemy Turn"
 			: "Your Turn";
 		_requisitionLabel.Text = $"◆ Requisition: {_firefight.Requisition} (+{_firefight.RequisitionPerTurn}/turn)";
-		_requisitionLabel.TooltipText = $"Base income  +{Firefight.BaseRequisition}\n"
+		_requisitionLabel.TooltipText = $"Fleet income  +{Firefight.FleetRequisition}\n"
 			+ $"Cities ({_firefight.ControlledCityCount} × {Firefight.CityRequisition})  +{_firefight.CityIncome}\n"
 			+ $"Total  +{_firefight.RequisitionPerTurn} per turn";
 	}
-
-	private Firefight.Base GetBuilding(Inspection inspection) => inspection switch
-	{
-		Inspection.FriendlyBase => _firefight.FriendlyBase,
-		Inspection.EnemyBase => _firefight.EnemyBase,
-		Inspection.ShieldGenerator => _firefight.ShieldGenerator,
-		_ => throw new System.ArgumentOutOfRangeException(nameof(inspection))
-	};
 
 	private void AlignSkipButton()
 	{
@@ -1110,37 +1163,49 @@ public partial class BattleScene : Node3D
 	private void RefreshTurnControls(int pending, bool canGuide)
 	{
 		bool production = _firefight.HasProductionOrder;
-		bool atBase = _inspection == Inspection.FriendlyBase;
+		bool atSite = _inspection == Inspection.Site && _firefight.ControlsSite(_siteId);
 		bool done = pending == 0 && !production;
 		_endTurnButton.Text = pending > 0
 			? (pending == 1 ? "1 unit needs orders" : $"{pending} units need orders") + "\nNext Unit (Enter)"
 			: done ? "End Turn (Enter)"
-			: atBase ? "Choose Production" : "Choose Production (Enter)";
+			: atSite ? "Choose Production" : "Choose Production (Enter)";
 		_endTurnButton.TooltipText = pending > 0 ? "Cycle units without skipping any. Use Space to skip the selected unit." : "";
 		_endTurnButton.Disabled = !canGuide;
 		_endTurnButton.Modulate = canGuide && done ? new Color("a9ebbf") : Colors.White;
 		_fleetReminder.Visible = canGuide && done && _firefight.CanBombard && !_firefight.BombardmentUsed;
 
-		_waitButton.Text = atBase ? "Skip Production (Space)" : "Skip Unit (Space)";
-		_waitButton.TooltipText = atBase ? "Select the base to produce later this turn."
+		_waitButton.Text = atSite ? "Skip Production (Space)" : "Skip Unit (Space)";
+		_waitButton.TooltipText = atSite ? "Select a controlled deployment point to produce later this turn."
 			: "Keep AP and overwatch. Select this unit to give orders again this turn.";
-		_skipSlot.Visible = _waitButton.Visible = canGuide && (atBase ? production : _firefight.HasOrders(_firefight.SelectedUnit));
+		_skipSlot.Visible = _waitButton.Visible = canGuide && (atSite ? production : _firefight.HasOrders(_firefight.SelectedUnit));
 	}
 
 	private void RefreshUnitCard()
 	{
-		bool showProduction = _inspection == Inspection.FriendlyBase && _firefight.FriendlyBase.Hp > 0;
+		bool showProduction = _inspection == Inspection.Site && _firefight.ControlsSite(_siteId);
 		foreach (var (kind, button) in _produceButtons)
 		{
 			button.Visible = showProduction;
-			button.Disabled = !showProduction || _targetingBombardment || _bombardmentIncoming || !_firefight.CanProduce(kind);
+			button.Disabled = !showProduction || _targetingBombardment || _bombardmentIncoming || !_firefight.CanProduce(_siteId, kind);
 		}
 		_unitCard.Visible = _inspection != Inspection.None;
 		if (!_unitCard.Visible)
 			return;
 
 		var unit = _inspection == Inspection.Unit ? _firefight.GetUnit(_inspectedUnitId) : null;
-		int hp = unit?.Hp ?? GetBuilding(_inspection).Hp;
+		_siteButton.Visible = unit is { IsAlive: true, IsFriendly: true } && _firefight.ControlsSite(unit.Tile.Id);
+		if (_inspection == Inspection.Site)
+		{
+			string site = _firefight.LandingZone.Id == _siteId ? "Landing zone" : "City";
+			_unitCardTitle.Text = $"{site} · Tile {_siteId}";
+			_unitCardHp.Text = !showProduction ? "Enemy controlled"
+				: !_firefight.CanEndTurn ? "Deployment unavailable"
+				: _firefight.ProductionUsed ? "Already deployed this turn"
+				: _firefight.CanProduce(_siteId, Firefight.UnitKind.Infantry) ? "Deploy one unit this turn" : "No free adjacent land";
+			_unitCardCombatStats.Hide();
+			return;
+		}
+		int hp = unit?.Hp ?? _firefight.ShieldGenerator.Hp;
 		if (hp == 0)
 		{
 			_inspection = Inspection.None;
@@ -1148,7 +1213,7 @@ public partial class BattleScene : Node3D
 			return;
 		}
 		_unitCardTitle.Text = _inspection == Inspection.ShieldGenerator ? "Shield Generator"
-			: unit is null ? UnitNames.Base : UnitNames.GetDisplayName(unit.Kind);
+			: UnitNames.GetDisplayName(unit.Kind);
 		_unitCardHp.Text = unit is null
 			? $"{hp} HP"
 			: $"{hp} HP · {unit.ActionsRemaining}/{Firefight.GetUnitActionsPerTurn(unit.Kind)} AP";
@@ -1161,19 +1226,30 @@ public partial class BattleScene : Node3D
 
 	private void RefreshTiles()
 	{
+		var formation = _landingChoice is not null && _firefight.LandingZone is null
+			? _firefight.LandingFormation(_landingChoice) : [];
 		var reachable = _firefight.GetReachableTiles(out var movementArea);
 		_movementBoundary.ClearSurfaces();
 		if (!_targetingBombardment && !_bombardmentIncoming)
 			UI.MovementBoundary.Draw(_movementBoundary, movementArea);
 		foreach (var (id, view) in _tileViews)
 		{
-			if (view.Data.Terrain == TerrainType.City)
+			if (_firefight.IsSite(id))
 			{
-				bool controlled = _firefight.ControlsCity(id);
-				view.SetCityControl(controlled);
-				_cityMarkers[id].Refresh(TileView.ControlColor(controlled));
+				bool controlled = _firefight.ControlsSite(id);
+				view.SetSiteControl(controlled);
+				_siteMarkers[id].Refresh(TileView.ControlColor(controlled));
 				if (_hoveredTileId == id)
 					_tileIdentifier.Text = DescribeTile(view.Data);
+			}
+
+			if (_firefight.LandingZone is null)
+			{
+				view.InputRayPickable = _firefight.LandingFormation(view.Data).Count > 0;
+				view.SetColor(view.Data == _landingChoice ? new Color("ffd171")
+					: formation.Contains(view.Data) ? new Color("78e6b5")
+					: view.InputRayPickable ? new Color("3484cf") : view.BaseColor);
+				continue;
 			}
 
 			if (_targetingBombardment || _bombardmentIncoming)
@@ -1187,7 +1263,8 @@ public partial class BattleScene : Node3D
 			bool target = _firefight.ShotDamageAt(id) > 0;
 			view.InputRayPickable = friendly || target || reachable.ContainsKey(id);
 			bool selected = friendly && _firefight.SelectedUnit?.Tile.Id == id;
-			view.SetColor(selected ? new Color(0.20f, 0.52f, 0.75f)
+			view.SetColor(_inspection == Inspection.Site && id == _siteId ? new Color("ffd171")
+				: selected ? new Color(0.20f, 0.52f, 0.75f)
 				: target ? new Color(0.85f, 0.45f, 0.18f) : view.BaseColor);
 		}
 	}

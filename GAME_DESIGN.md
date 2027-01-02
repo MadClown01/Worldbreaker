@@ -22,14 +22,13 @@ See the [current prototype](PROTOTYPE.md) for playable rules and controls. The f
 
 ### Opening the invasion
 
-- Initially, the player lands a small expeditionary force at the only available landing site.
+- Before committing the expeditionary force, the player needs to see eligible landing zones, nearby defenders and the initial formation.
 - On the first turn, players need to know where their force landed and which units can act.
 
-### Base and reinforcements
+### Reinforcements
 
-- The player develops one base and places buildings directly. Fortifications are a low priority for now.
-- The fleet has effectively unlimited manpower. Losing every ground unit does not end the invasion. The surviving base can still produce units within budget.
-- Destruction of the player’s base ends the invasion in defeat. The player suffers no campaign penalty.
+- The fleet supplies reinforcements through controlled cities and the landing zone. Players need to see who controls each site and which sites can accept troops.
+- Losing the ground force is recoverable while a deployment point remains. A failed invasion carries no campaign penalty.
 - In the current design, developing infrastructure on the planet unlocks more powerful units.
 - Before deploying, players need to see the infrastructure required to unlock stronger units.
 
@@ -56,8 +55,6 @@ See the [current prototype](PROTOTYPE.md) for playable rules and controls. The f
 - How do rebel priorities change their tactics on the front line?
 - How much does each defence building contribute to Fleet suppression, and at what percentage do orbital abilities unlock?
 - What can the fleet do from orbit once suppression is low enough?
-- In the long term, should players choose between landing sites?
-- How should a base expand beyond its starting tile?
 - Which buildings unlock which units?
 - How does the rebel fleet arrive, and how much warning does the player get?
 - How does suppression from an opposing fleet combine with suppression from surface defences?

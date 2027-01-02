@@ -28,14 +28,13 @@ Repeat after significant changes and before signing off a milestone.
 
 ### Opening the invasion
 
-- [ ] Start the invasion with a small expeditionary force at a single landing site.
+- [x] Choose a landing zone and deploy the expeditionary force.
 
-### Base and reinforcements
+### Reinforcements
 
-- [ ] Allow the player to place buildings directly at a single base.
 - [x] Grant requisition each turn and deduct unit costs when reinforcements deploy.
-- [ ] Verify that all reinforcements enter play at the base.
-- [ ] Lose every ground unit with the base intact and verify that the player can still deploy reinforcements within budget.
+- [x] Test production from controlled cities and landing zones for both sides.
+- [x] Lose every ground unit while holding a deployment point and verify that the player can still deploy reinforcements within budget.
 - [x] Show the requisition balance, income and deployment costs.
 - [ ] Show infrastructure requirements for deployment.
 - [ ] Verify that developing surface infrastructure unlocks a more powerful unit for deployment.
@@ -61,7 +60,7 @@ Repeat after significant changes and before signing off a milestone.
 
 ### Planetary conquest
 
-- [ ] Verify that losing the base ends the invasion without any campaign penalty.
+- [ ] Verify that losing the last unit and deployment point ends the invasion without any campaign penalty.
 - [ ] Design two planetary objectives and playtest whether they reward different strategies.
 - [ ] Show the planet’s victory condition before deployment and track progress during the invasion.
 - [ ] Define contrasting rebel tactics and the objectives each prioritises.

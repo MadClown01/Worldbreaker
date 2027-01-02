@@ -11,7 +11,6 @@ public partial class UnitBadge : Control
 	[Export] public Texture2D FieldGun { get; set; }
 	[Export] public Texture2D MediumTank { get; set; }
 	[Export] public Texture2D Kestrel { get; set; }
-	[Export] public Texture2D BaseIcon { get; set; }
 
 	private static readonly Color Ink = new("11171e");
 	private static readonly Color Blue = new("4c69a0");
@@ -26,7 +25,7 @@ public partial class UnitBadge : Control
 		int? Actions, bool Fired, bool Ready, bool Selected, bool Shield = false,
 		bool Overwatch = false, bool Threat = false, bool Skipped = false, int PredictedLoss = 0)
 	{
-		public int MaxHp => Kind is { } kind ? Firefight.GetUnitMaxHp(kind) : Firefight.BaseMaxHp;
+		public int MaxHp => Kind is { } kind ? Firefight.GetUnitMaxHp(kind) : Firefight.GeneratorMaxHp;
 	}
 
 	internal State Display { get; private set; }
@@ -58,7 +57,6 @@ public partial class UnitBadge : Control
 
 		var icon = Display.Kind switch
 		{
-			null => BaseIcon,
 			Firefight.UnitKind.LineInfantry => LineInfantry,
 			Firefight.UnitKind.Militia => Militia,
 			Firefight.UnitKind.FieldGun => FieldGun,

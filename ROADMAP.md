@@ -15,7 +15,7 @@ Replace floating unit text with tactical badges. At normal zoom, players should 
 - [x] Have [UnitPresenter](scripts/UnitPresenter.cs) expose the current tile's world-space anchor. Keep model placement, facing and hitboxes intact. Project the anchor with `Camera3D.UnprojectPosition` after camera movement each frame and keep the badge above the model even near the turn heading or top edge.
 - [x] Replace both status-string loops in [BattleScene.Refresh](scripts/BattleScene.cs) with one structured view state derived from [Firefight.Unit](scripts/systems/Firefight.cs). Use kind and side independently. Expose the existing HP and AP limits from the model so bars, diamonds and text share one source.
 - [x] Fill the HP bar proportionally. During player orders, illuminate one diamond per remaining friendly AP. Subdue units without legal orders using `HasOrders`, preserving side and icon contrast. Keep Skip Unit distinct from spending AP. Show a spent-round mark only when `ShotTarget` records a shot.
-- [x] Follow manual selection and automatic cycling with the white outline and existing tile highlight. Clear the active outline on inspection of an enemy or base, Escape and death. Remove the old unit `Label3D` and decouple damage preview positioning from `UnitPresenter.LabelHeight`.
+- [x] Follow manual selection and automatic cycling with the white outline and existing tile highlight. Clear the active outline on inspection of an enemy or deployment point, Escape and death. Remove the old unit `Label3D` and decouple damage preview positioning from `UnitPresenter.LabelHeight`.
 
 ## 3. Next up — expand regression testing and play through a turn
 
@@ -47,11 +47,11 @@ Use the [playtesting questions](PLAYTESTING.md) after an uncoached invasion.
 ## 6. Add details on demand
 
 - [ ] Hovering either the model or badge shows type, side, current and maximum HP, range in tiles, friendly AP and weapon status. Distinguish fired from out of AP. Keep the existing tile number visible, clamp the tooltip to the viewport and hide it during drags.
-- [ ] Extend `BattleHud/UnitCard` with a larger unit illustration, the same details and available orders or inspection-only status. Preserve `Details/Title`, `Details/Health`, base inspection and `Details/ProduceButton`. Keep enemy information consistent with what the battle already reveals.
+- [ ] Extend `BattleHud/UnitCard` with a larger unit illustration, the same details and available orders or inspection-only status. Preserve `Details/Title`, `Details/Health`, deployment point inspection and `Details/ProduceButton`. Keep enemy information consistent with what the battle already reveals.
 - [ ] Check that an inspected unit can differ from the unit accepting orders. Refresh the card after movement, attacks, cycling and turn changes. Close it when the inspected unit dies.
 
 ## 7. Verify and document
 
-- [ ] Extend [BattleSelectionTest](tests/BattleSelectionTest.cs) for badge clicks, HUD priority and bombardment. Retain the existing base and combat tests.
+- [ ] Extend [BattleSelectionTest](tests/BattleSelectionTest.cs) for badge clicks, HUD priority and bombardment. Retain the existing deployment and combat tests.
 - [ ] In Godot, compare a crowded line at close, normal, far and maximum zoom. Check side recognition in greyscale and verify that no hidden marker intercepts input. At normal zoom, identify wounded units and units with orders before opening a tooltip.
 - [ ] Repeat the smoke test. Update [architecture](ARCHITECTURE.md) for badge ownership and picking. Update [prototype controls](PROTOTYPE.md) for badge interactions. Retire the badge checklist once verified.

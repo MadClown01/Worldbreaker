@@ -13,7 +13,6 @@ public partial class UnitNameCatalog : Resource
 	[Export] public string MediumTank { get; set; }
 	[Export] public string Kestrel { get; set; }
 	[Export] public string Militia { get; set; }
-	[Export] public string Base { get; set; }
 
 	public string GetDisplayName(Firefight.UnitKind kind) => kind switch
 	{

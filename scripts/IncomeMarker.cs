@@ -32,9 +32,17 @@ public partial class IncomeMarker : Control
 	{
 		DrawColoredPolygon(Frame, Ink);
 		DrawPolyline(Border, FactionColor, 2, true);
-		DrawColoredPolygon(Diamond, FactionColor);
+		if (Income == 0)
+		{
+			// A landing zone supplies troops without generating requisition.
+			DrawColoredPolygon([new(12, 6), new(16, 6), new(16, 13), new(21, 13),
+				new(14, 20), new(7, 13), new(12, 13)], FactionColor);
+			DrawLine(new Vector2(7, 23), new Vector2(21, 23), Ivory, 2);
+		}
+		else
+			DrawColoredPolygon(Diamond, FactionColor);
 		var font = GetThemeFont("bold_font", "RichTextLabel");
-		string text = $"+{Income}";
+		string text = Income == 0 ? "LZ" : $"+{Income}";
 		float width = font.GetStringSize(text, fontSize: 18).X;
 		DrawString(font, new Vector2(Mathf.Round(39 - width / 2), 21), text, fontSize: 18, modulate: Ivory);
 	}

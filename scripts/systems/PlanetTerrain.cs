@@ -9,7 +9,7 @@ internal static class PlanetTerrain
 	private const int GeneratedMountainCount = 8;
 	private static readonly int[] FixedMountainIds = [36, 84, 91];
 	private const int FixedOceanId = 63;
-	private static readonly int[] CityTileIds = [28, 43, 62];
+	private static readonly int[] CityTileIds = [30, 43, 62];
 	private static readonly int[] PineForestIds = [3, 39, 61, 87];
 	private static readonly float PolarIceCutoff = Mathf.Sin(Mathf.DegToRad(60f));
 	private static readonly float DesertRadiusCosine = Mathf.Cos(Mathf.DegToRad(29f));

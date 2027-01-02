@@ -29,7 +29,7 @@ public partial class AttackPreview : Control
 		_target = target;
 		target.Refresh(target.Display with { PredictedLoss = shot.Damage });
 		_targetName = shot.TargetUnit is { } unit ? names.GetDisplayName(unit.Kind)
-			: target.Display.Shield ? "Shield Generator" : names.Base;
+			: "Shield Generator";
 		Show();
 		QueueRedraw();
 	}

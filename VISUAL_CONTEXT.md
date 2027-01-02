@@ -114,7 +114,7 @@ Use [01 Lancet](concept-art/orbital-01-lancet.png) as the approved reference for
 
 - **Field gun.** A short barrel sits between two wheels above split trails. [Field gun prefab](prefabs/field_gun.tscn)
 - **Infantry.** Three soldiers stand in front and two behind. Squads face the final step of a move or the target of a shot and keep that heading between actions. [Rifleman model](assets/infantry.glb) · [Infantry presenter](scripts/UnitPresenter.cs)
-- **Bases.** Both sides use a low bunker with a blue stripe for the invaders and a red-orange stripe for the rebels. [Base prefab](prefabs/base_building.tscn)
+- **Landing zone.** Keep the underlying terrain visible. Match the beacon light and dashed perimeter to the controlling faction.
 - **Orbital ships.** Overlapping steel plates enclose a low citadel and rows of brass-framed windows. Three blue drives sit aft. Amber flashes mark the guns facing the planet. [Spaceship prefab](prefabs/spaceship.tscn)
 - **Battlefield.** A thin blue glow outlines the tiled globe against distant stars. As the camera zooms in, the stars fade into a muted blue sky and haze softens distant terrain. [Battle scene](scenes/BattleScene.tscn)
 
